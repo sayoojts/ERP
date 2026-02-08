@@ -1,10 +1,10 @@
 import { db } from "./db";
 import { eq, desc, sql, and } from "drizzle-orm";
 import {
-  users, leaves, systemSettings, payslips, salaryRevisions, policies, invoices, invoiceItems,
+  users, leaves, systemSettings, payslips, salaryRevisions, policies, invoices, invoiceItems, invoiceSettings,
   type User, type Leave, type SystemSettings, type Payslip, type SalaryRevision,
-  type Policy, type Invoice, type InvoiceItem,
-  type InsertLeave, type UpdateUserRequest, type InsertSystemSettings,
+  type Policy, type Invoice, type InvoiceItem, type InvoiceSettings,
+  type InsertLeave, type UpdateUserRequest, type InsertSystemSettings, type InsertInvoiceSettings,
   type CreateLeaveRequest
 } from "@shared/schema";
 
@@ -47,17 +47,21 @@ export interface IStorage {
   getInvoice(id: number): Promise<(Invoice & { items: InvoiceItem[] }) | undefined>;
   createInvoice(data: {
     date: string; dueDate: string; customerName: string; customerEmail?: string;
-    customerAddress?: string; orderNumber?: string; status?: string; currency?: string;
+    customerAddress?: string; orderNumber?: string; paymentTerms?: string; status?: string; currency?: string;
     taxRate?: number; discount?: number; notes?: string; terms?: string;
-    items: { description: string; quantity: number; rate: number }[];
+    items: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }>;
   updateInvoice(id: number, data: {
     date?: string; dueDate?: string; customerName?: string; customerEmail?: string;
-    customerAddress?: string; orderNumber?: string; status?: string; currency?: string;
+    customerAddress?: string; orderNumber?: string; paymentTerms?: string; status?: string; currency?: string;
     taxRate?: number; discount?: number; notes?: string; terms?: string;
-    items?: { description: string; quantity: number; rate: number }[];
+    items?: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }>;
   deleteInvoice(id: number): Promise<void>;
+  getLastInvoiceNotesTerms(): Promise<{ notes: string | null; terms: string | null }>;
+
+  getInvoiceSettings(): Promise<InvoiceSettings>;
+  updateInvoiceSettings(data: InsertInvoiceSettings): Promise<InvoiceSettings>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -330,9 +334,9 @@ export class DatabaseStorage implements IStorage {
 
   async createInvoice(data: {
     date: string; dueDate: string; customerName: string; customerEmail?: string;
-    customerAddress?: string; orderNumber?: string; status?: string; currency?: string;
+    customerAddress?: string; orderNumber?: string; paymentTerms?: string; status?: string; currency?: string;
     taxRate?: number; discount?: number; notes?: string; terms?: string;
-    items: { description: string; quantity: number; rate: number }[];
+    items: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }> {
     return await db.transaction(async (tx) => {
       const invoiceNumber = await this.generateInvoiceNumber();
@@ -351,7 +355,8 @@ export class DatabaseStorage implements IStorage {
         customerEmail: data.customerEmail || null,
         customerAddress: data.customerAddress || null,
         orderNumber: data.orderNumber || null,
-        status: data.status || "DRAFT",
+        paymentTerms: data.paymentTerms || "Due on Receipt",
+        status: (data.status as any) || "DRAFT",
         currency: data.currency || "INR",
         subtotal,
         taxRate,
@@ -368,6 +373,7 @@ export class DatabaseStorage implements IStorage {
         const [created] = await tx.insert(invoiceItems).values({
           invoiceId: invoice.id,
           description: item.description,
+          hsnSac: item.hsnSac || null,
           quantity: item.quantity,
           rate: item.rate,
           amount,
@@ -381,9 +387,9 @@ export class DatabaseStorage implements IStorage {
 
   async updateInvoice(id: number, data: {
     date?: string; dueDate?: string; customerName?: string; customerEmail?: string;
-    customerAddress?: string; orderNumber?: string; status?: string; currency?: string;
+    customerAddress?: string; orderNumber?: string; paymentTerms?: string; status?: string; currency?: string;
     taxRate?: number; discount?: number; notes?: string; terms?: string;
-    items?: { description: string; quantity: number; rate: number }[];
+    items?: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }> {
     return await db.transaction(async (tx) => {
       const updateFields: any = {};
@@ -393,6 +399,7 @@ export class DatabaseStorage implements IStorage {
       if (data.customerEmail !== undefined) updateFields.customerEmail = data.customerEmail;
       if (data.customerAddress !== undefined) updateFields.customerAddress = data.customerAddress;
       if (data.orderNumber !== undefined) updateFields.orderNumber = data.orderNumber;
+      if (data.paymentTerms !== undefined) updateFields.paymentTerms = data.paymentTerms;
       if (data.status !== undefined) updateFields.status = data.status;
       if (data.currency !== undefined) updateFields.currency = data.currency;
       if (data.notes !== undefined) updateFields.notes = data.notes;
@@ -418,6 +425,7 @@ export class DatabaseStorage implements IStorage {
           await tx.insert(invoiceItems).values({
             invoiceId: id,
             description: item.description,
+            hsnSac: item.hsnSac || null,
             quantity: item.quantity,
             rate: item.rate,
             amount,
@@ -450,6 +458,30 @@ export class DatabaseStorage implements IStorage {
 
   async deleteInvoice(id: number): Promise<void> {
     await db.delete(invoices).where(eq(invoices.id, id));
+  }
+
+  async getLastInvoiceNotesTerms(): Promise<{ notes: string | null; terms: string | null }> {
+    const [last] = await db.select({ notes: invoices.notes, terms: invoices.terms })
+      .from(invoices)
+      .orderBy(desc(invoices.createdAt))
+      .limit(1);
+    return last || { notes: null, terms: null };
+  }
+
+  async getInvoiceSettings(): Promise<InvoiceSettings> {
+    const [settings] = await db.select().from(invoiceSettings).limit(1);
+    if (settings) return settings;
+    const [newSettings] = await db.insert(invoiceSettings).values({}).returning();
+    return newSettings;
+  }
+
+  async updateInvoiceSettings(data: InsertInvoiceSettings): Promise<InvoiceSettings> {
+    const current = await this.getInvoiceSettings();
+    const [updated] = await db.update(invoiceSettings)
+      .set(data)
+      .where(eq(invoiceSettings.id, current.id))
+      .returning();
+    return updated;
   }
 }
 

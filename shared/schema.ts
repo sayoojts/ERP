@@ -93,6 +93,16 @@ export const policies = pgTable("policies", {
 export const invoiceStatuses = ["DRAFT", "SENT", "PAID", "OVERDUE", "CANCELLED"] as const;
 export const invoiceStatusEnum = z.enum(invoiceStatuses);
 
+export const paymentTermsOptions = [
+  "Due on Receipt",
+  "Due end of the month",
+  "Due end of next month",
+  "Net 15",
+  "Net 30",
+  "Net 45",
+  "Net 60",
+] as const;
+
 export const invoices = pgTable("invoices", {
   id: serial("id").primaryKey(),
   invoiceNumber: varchar("invoice_number").notNull().unique(),
@@ -102,6 +112,7 @@ export const invoices = pgTable("invoices", {
   customerEmail: varchar("customer_email"),
   customerAddress: text("customer_address"),
   orderNumber: varchar("order_number"),
+  paymentTerms: varchar("payment_terms").default("Due on Receipt"),
   status: text("status", { enum: invoiceStatuses }).notNull().default("DRAFT"),
   currency: varchar("currency").notNull().default("INR"),
   subtotal: real("subtotal").notNull().default(0),
@@ -118,9 +129,25 @@ export const invoiceItems = pgTable("invoice_items", {
   id: serial("id").primaryKey(),
   invoiceId: serial("invoice_id").references(() => invoices.id, { onDelete: 'cascade' }),
   description: varchar("description").notNull(),
+  hsnSac: varchar("hsn_sac"),
   quantity: real("quantity").notNull().default(1),
   rate: real("rate").notNull().default(0),
   amount: real("amount").notNull().default(0),
+});
+
+// === INVOICE SETTINGS (Company Header) ===
+export const invoiceSettings = pgTable("invoice_settings", {
+  id: serial("id").primaryKey(),
+  companyName: varchar("company_name"),
+  gstin: varchar("gstin"),
+  email: varchar("email"),
+  phone: varchar("phone"),
+  state: varchar("state"),
+  country: varchar("country"),
+  address: text("address"),
+  bankName: varchar("bank_name"),
+  accountNumber: varchar("account_number"),
+  ifscCode: varchar("ifsc_code"),
 });
 
 export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
@@ -144,13 +171,19 @@ export const insertInvoiceSchema = createInsertSchema(invoices).omit({
 }).extend({
   status: invoiceStatusEnum.optional(),
   currency: z.string().default("INR"),
+  paymentTerms: z.string().optional(),
   taxRate: z.number().min(0).optional(),
   discount: z.number().min(0).optional(),
   items: z.array(z.object({
     description: z.string().min(1),
+    hsnSac: z.string().optional(),
     quantity: z.number().min(0),
     rate: z.number().min(0),
   })).min(1),
+});
+
+export const insertInvoiceSettingsSchema = createInsertSchema(invoiceSettings).omit({
+  id: true,
 });
 
 // === SYSTEM SETTINGS ===
@@ -176,7 +209,9 @@ export type SalaryRevision = typeof salaryRevisions.$inferSelect;
 export type Policy = typeof policies.$inferSelect;
 export type Invoice = typeof invoices.$inferSelect;
 export type InvoiceItem = typeof invoiceItems.$inferSelect;
+export type InvoiceSettings = typeof invoiceSettings.$inferSelect;
 export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
+export type InsertInvoiceSettings = z.infer<typeof insertInvoiceSettingsSchema>;
 
 export type CreateLeaveRequest = InsertLeave;
 export type UpdateUserRequest = Partial<Pick<User, "isAdmin" | "paidLeaveBalance" | "floatingLeaveBalance" | "employeeId" | "firstName" | "lastName" | "email">>;

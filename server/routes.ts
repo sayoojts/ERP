@@ -430,6 +430,11 @@ export async function registerRoutes(
     res.json(all);
   });
 
+  app.get(api.invoiceLastNotes.get.path, isAdmin, async (req, res) => {
+    const result = await storage.getLastInvoiceNotesTerms();
+    res.json(result);
+  });
+
   app.get(api.invoices.get.path, isAdmin, async (req, res) => {
     const id = parseInt(req.params.id);
     const invoice = await storage.getInvoice(id);
@@ -467,6 +472,22 @@ export async function registerRoutes(
     const id = parseInt(req.params.id);
     await storage.deleteInvoice(id);
     res.status(204).send();
+  });
+
+  // === INVOICE SETTINGS API ===
+
+  app.get(api.invoiceSettings.get.path, isAdmin, async (req, res) => {
+    const settings = await storage.getInvoiceSettings();
+    res.json(settings);
+  });
+
+  app.put(api.invoiceSettings.update.path, isAdmin, async (req, res) => {
+    try {
+      const settings = await storage.updateInvoiceSettings(req.body);
+      res.json(settings);
+    } catch (err) {
+      res.status(400).json({ message: "Failed to update invoice settings" });
+    }
   });
 
   // === SETTINGS API ===

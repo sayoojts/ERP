@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertLeaveSchema, insertSystemSettingsSchema, insertInvoiceSchema, loginSchema, createEmployeeSchema, leaves, users, systemSettings, payslips, salaryRevisions, policies, invoices, invoiceItems } from './schema';
+import { insertLeaveSchema, insertSystemSettingsSchema, insertInvoiceSchema, insertInvoiceSettingsSchema, loginSchema, createEmployeeSchema, leaves, users, systemSettings, payslips, salaryRevisions, policies, invoices, invoiceItems, invoiceSettings } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -276,6 +276,33 @@ export const api = {
       responses: {
         204: z.void(),
         404: errorSchemas.notFound,
+      },
+    },
+  },
+  invoiceSettings: {
+    get: {
+      method: 'GET' as const,
+      path: '/api/invoice-settings' as const,
+      responses: {
+        200: z.custom<typeof invoiceSettings.$inferSelect>(),
+      },
+    },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/invoice-settings' as const,
+      input: insertInvoiceSettingsSchema,
+      responses: {
+        200: z.custom<typeof invoiceSettings.$inferSelect>(),
+        403: errorSchemas.unauthorized,
+      },
+    },
+  },
+  invoiceLastNotes: {
+    get: {
+      method: 'GET' as const,
+      path: '/api/invoices/last-notes-terms' as const,
+      responses: {
+        200: z.object({ notes: z.string().nullable(), terms: z.string().nullable() }),
       },
     },
   },
