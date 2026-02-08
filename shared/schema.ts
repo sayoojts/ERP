@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, timestamp, date, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, real, timestamp, date, varchar } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./models/auth";
@@ -41,8 +41,8 @@ export const insertLeaveSchema = createInsertSchema(leaves).omit({
 // === SYSTEM SETTINGS ===
 export const systemSettings = pgTable("system_settings", {
   id: serial("id").primaryKey(),
-  monthlyPaidLeaveAccrual: integer("monthly_paid_leave_accrual").default(1).notNull(),
-  yearlyFloatingLeaveAllowance: integer("yearly_floating_leave_allowance").default(2).notNull(),
+  monthlyPaidLeaveAccrual: real("monthly_paid_leave_accrual").default(1).notNull(),
+  yearlyFloatingLeaveAllowance: real("yearly_floating_leave_allowance").default(2).notNull(),
   lastAccrualRun: timestamp("last_accrual_run"),
 });
 

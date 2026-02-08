@@ -278,11 +278,11 @@ function EmployeesTab() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Paid Balance</Label>
-                  <Input name="paid" type="number" defaultValue={editingUser.paidLeaveBalance} data-testid="input-edit-paid" />
+                  <Input name="paid" type="number" step="0.01" defaultValue={editingUser.paidLeaveBalance} data-testid="input-edit-paid" />
                 </div>
                 <div className="space-y-2">
                   <Label>Floating Balance</Label>
-                  <Input name="floating" type="number" defaultValue={editingUser.floatingLeaveBalance} data-testid="input-edit-floating" />
+                  <Input name="floating" type="number" step="0.01" defaultValue={editingUser.floatingLeaveBalance} data-testid="input-edit-floating" />
                 </div>
               </div>
               <div className="flex justify-end pt-4">
@@ -396,6 +396,7 @@ function SettingsTab() {
                 <Input
                   name="monthly"
                   type="number"
+                  step="0.01"
                   defaultValue={settings?.monthlyPaidLeaveAccrual}
                   min="0"
                   data-testid="input-monthly-accrual"
@@ -411,6 +412,7 @@ function SettingsTab() {
                 <Input
                   name="yearly"
                   type="number"
+                  step="0.01"
                   defaultValue={settings?.yearlyFloatingLeaveAllowance}
                   min="0"
                   data-testid="input-yearly-floating"

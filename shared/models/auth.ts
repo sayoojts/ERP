@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, jsonb, pgTable, timestamp, varchar, boolean, integer, text } from "drizzle-orm/pg-core";
+import { index, jsonb, pgTable, timestamp, varchar, boolean, real, text } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -21,8 +21,8 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   email: varchar("email"),
   isAdmin: boolean("is_admin").default(false).notNull(),
-  paidLeaveBalance: integer("paid_leave_balance").default(0).notNull(),
-  floatingLeaveBalance: integer("floating_leave_balance").default(0).notNull(),
+  paidLeaveBalance: real("paid_leave_balance").default(0).notNull(),
+  floatingLeaveBalance: real("floating_leave_balance").default(0).notNull(),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

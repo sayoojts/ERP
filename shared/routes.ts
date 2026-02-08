@@ -68,8 +68,8 @@ export const api = {
       path: '/api/users/:id' as const,
       input: z.object({
         isAdmin: z.boolean().optional(),
-        paidLeaveBalance: z.number().int().optional(),
-        floatingLeaveBalance: z.number().int().optional(),
+        paidLeaveBalance: z.number().optional(),
+        floatingLeaveBalance: z.number().optional(),
         firstName: z.string().optional(),
         lastName: z.string().optional(),
         email: z.string().optional(),
