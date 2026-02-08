@@ -6,11 +6,13 @@ import {
   Input, Label
 } from "@/components/ui/custom-ui";
 import {
-  Plus, Trash2, AlertCircle, ArrowLeft, Receipt, Edit2, Settings, Pencil
+  Plus, Trash2, AlertCircle, ArrowLeft, Receipt, Edit2, Settings, Pencil, Download
 } from "lucide-react";
 import { format } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 const currencies = [
   { code: "INR", name: "Indian Rupee", symbol: "\u20B9" },
@@ -139,6 +141,337 @@ function computeDueDate(invoiceDate: string, paymentTerms: string): string {
     default:
       return invoiceDate;
   }
+}
+
+const currencyWords: Record<string, { main: string; sub: string }> = {
+  INR: { main: "Rupees", sub: "Paise" },
+  USD: { main: "Dollars", sub: "Cents" },
+  EUR: { main: "Euros", sub: "Cents" },
+  GBP: { main: "Pounds", sub: "Pence" },
+  AED: { main: "Dirhams", sub: "Fils" },
+  SGD: { main: "Dollars", sub: "Cents" },
+  AUD: { main: "Dollars", sub: "Cents" },
+  CAD: { main: "Dollars", sub: "Cents" },
+  JPY: { main: "Yen", sub: "Sen" },
+  CNY: { main: "Yuan", sub: "Fen" },
+};
+
+function numberToWords(num: number, currencyCode: string = "INR"): string {
+  if (isNaN(num) || num === 0) return "Zero Only";
+  const ones = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
+    "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const tens = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const useIndian = currencyCode === "INR";
+  const cw = currencyWords[currencyCode] || { main: currencyCode, sub: "cents" };
+
+  const intPart = Math.floor(Math.abs(num));
+  const decPart = Math.round((Math.abs(num) - intPart) * 100);
+
+  function convertGroup(n: number): string {
+    if (n === 0) return "";
+    if (n < 20) return ones[n];
+    if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? " " + ones[n % 10] : "");
+    return ones[Math.floor(n / 100)] + " Hundred" + (n % 100 ? " and " + convertGroup(n % 100) : "");
+  }
+
+  if (intPart === 0) {
+    return decPart > 0 ? convertGroup(decPart) + " " + cw.sub + " Only" : "Zero Only";
+  }
+
+  let words = "";
+  if (useIndian) {
+    const scales = ["", "Thousand", "Lakh", "Crore", "Arab", "Kharab"];
+    const groups: number[] = [];
+    let remaining = intPart;
+    groups.push(remaining % 1000);
+    remaining = Math.floor(remaining / 1000);
+    while (remaining > 0) {
+      groups.push(remaining % 100);
+      remaining = Math.floor(remaining / 100);
+    }
+    for (let i = groups.length - 1; i >= 0; i--) {
+      if (groups[i] > 0) {
+        words += (words ? " " : "") + convertGroup(groups[i]) + (scales[i] ? " " + scales[i] : "");
+      }
+    }
+  } else {
+    const scales = ["", "Thousand", "Million", "Billion"];
+    const groups: number[] = [];
+    let remaining = intPart;
+    while (remaining > 0) {
+      groups.push(remaining % 1000);
+      remaining = Math.floor(remaining / 1000);
+    }
+    for (let i = groups.length - 1; i >= 0; i--) {
+      if (groups[i] > 0) {
+        words += (words ? " " : "") + convertGroup(groups[i]) + (scales[i] ? " " + scales[i] : "");
+      }
+    }
+  }
+
+  words += " " + cw.main;
+
+  if (decPart > 0) {
+    words += " and " + convertGroup(decPart) + " " + cw.sub;
+  }
+  return words + " Only";
+}
+
+function formatAmount(num: number): string {
+  return num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function generateInvoicePDF(invoiceId: number, headerSettings: any, currencyList: typeof currencies) {
+  const res = await fetch(`/api/invoices/${invoiceId}`, { credentials: "include" });
+  if (!res.ok) throw new Error("Failed to fetch invoice");
+  const invoice = await res.json();
+
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const margin = 15;
+  const contentWidth = pageWidth - margin * 2;
+  let y = margin;
+
+  const primaryColor: [number, number, number] = [41, 98, 255];
+  const darkColor: [number, number, number] = [33, 37, 41];
+  const grayColor: [number, number, number] = [108, 117, 125];
+  const lightBg: [number, number, number] = [248, 249, 250];
+
+  doc.setFillColor(...primaryColor);
+  doc.rect(0, 0, pageWidth, 40, "F");
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(20);
+  doc.setFont("helvetica", "bold");
+  const companyName = headerSettings?.companyName || "Your Company";
+  doc.text(companyName.toUpperCase(), margin, 18);
+
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  const headerLines: string[] = [];
+  if (headerSettings?.gstin) headerLines.push("GSTIN: " + headerSettings.gstin);
+  if (headerSettings?.email) headerLines.push(headerSettings.email);
+  if (headerSettings?.phone) headerLines.push(headerSettings.phone);
+  if (headerSettings?.address) headerLines.push(headerSettings.address);
+  const loc: string[] = [];
+  if (headerSettings?.state) loc.push(headerSettings.state);
+  if (headerSettings?.country) loc.push(headerSettings.country);
+  if (loc.length) headerLines.push(loc.join(", "));
+
+  let hx = margin;
+  const hy = 26;
+  headerLines.forEach((line, i) => {
+    doc.text(line, margin, hy + i * 4);
+  });
+
+  doc.setFontSize(28);
+  doc.setFont("helvetica", "bold");
+  doc.text("INVOICE", pageWidth - margin, 22, { align: "right" });
+
+  y = 50;
+
+  doc.setFillColor(...lightBg);
+  doc.roundedRect(margin, y, contentWidth, 30, 2, 2, "F");
+
+  doc.setTextColor(...darkColor);
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "bold");
+  doc.text("Invoice Number", margin + 5, y + 7);
+  doc.setFont("helvetica", "normal");
+  doc.text(invoice.invoiceNumber, margin + 5, y + 13);
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Invoice Date", margin + 55, y + 7);
+  doc.setFont("helvetica", "normal");
+  doc.text(format(new Date(invoice.date), "dd/MM/yyyy"), margin + 55, y + 13);
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Terms", margin + 105, y + 7);
+  doc.setFont("helvetica", "normal");
+  doc.text(invoice.paymentTerms || "Due on Receipt", margin + 105, y + 13);
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Due Date", margin + 155, y + 7);
+  doc.setFont("helvetica", "normal");
+  doc.text(format(new Date(invoice.dueDate), "dd/MM/yyyy"), margin + 155, y + 13);
+
+  if (invoice.orderNumber) {
+    doc.setFont("helvetica", "bold");
+    doc.text("Order Number", margin + 5, y + 21);
+    doc.setFont("helvetica", "normal");
+    doc.text(invoice.orderNumber, margin + 55, y + 21);
+  }
+
+  doc.setFont("helvetica", "bold");
+  doc.text("Status", margin + 105, y + 21);
+  doc.setFont("helvetica", "normal");
+  doc.text(invoice.status, margin + 155, y + 21);
+
+  y += 38;
+
+  doc.setFontSize(10);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...primaryColor);
+  doc.text("BILL TO", margin, y);
+  y += 6;
+
+  doc.setTextColor(...darkColor);
+  doc.setFontSize(11);
+  doc.setFont("helvetica", "bold");
+  doc.text(invoice.customerName, margin, y);
+  y += 5;
+  doc.setFontSize(9);
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(...grayColor);
+  if (invoice.customerEmail) { doc.text(invoice.customerEmail, margin, y); y += 4; }
+  if (invoice.customerAddress) {
+    const addrLines = doc.splitTextToSize(invoice.customerAddress, contentWidth / 2);
+    doc.text(addrLines, margin, y);
+    y += addrLines.length * 4;
+  }
+
+  y += 6;
+
+  const sym = currencyList.find(c => c.code === invoice.currency)?.symbol || invoice.currency;
+  const items = invoice.items || [];
+  const tableBody = items.map((item: any, idx: number) => [
+    (idx + 1).toString(),
+    item.description,
+    item.hsnSac || "-",
+    item.quantity.toString(),
+    sym + formatAmount(item.rate),
+    sym + formatAmount(item.amount || item.quantity * item.rate),
+  ]);
+
+  autoTable(doc, {
+    startY: y,
+    head: [["#", "Item Details", "HSN/SAC", "Qty", "Rate", "Amount"]],
+    body: tableBody,
+    theme: "grid",
+    styles: { fontSize: 9, cellPadding: 3, textColor: darkColor, lineColor: [220, 220, 220], lineWidth: 0.3 },
+    headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: "bold", halign: "left" },
+    columnStyles: {
+      0: { cellWidth: 10, halign: "center" },
+      1: { cellWidth: "auto" },
+      2: { cellWidth: 25, halign: "center" },
+      3: { cellWidth: 15, halign: "center" },
+      4: { cellWidth: 30, halign: "right" },
+      5: { cellWidth: 35, halign: "right" },
+    },
+    margin: { left: margin, right: margin },
+  });
+
+  y = (doc as any).lastAutoTable.finalY + 8;
+
+  const computedSubtotal = items.reduce((s: number, i: any) => s + (Number(i.quantity) * Number(i.rate)), 0);
+  const safeSubtotal = isNaN(Number(invoice.subtotal)) ? computedSubtotal : Number(invoice.subtotal);
+  const safeTaxRate = isNaN(Number(invoice.taxRate)) ? 0 : Number(invoice.taxRate);
+  const safeTaxAmount = isNaN(Number(invoice.taxAmount)) ? safeSubtotal * (safeTaxRate / 100) : Number(invoice.taxAmount);
+  const safeDiscount = isNaN(Number(invoice.discount)) ? 0 : Number(invoice.discount);
+  const safeTotal = isNaN(Number(invoice.total)) ? safeSubtotal + safeTaxAmount - safeDiscount : Number(invoice.total);
+
+  const totalsX = pageWidth - margin - 80;
+  doc.setFontSize(9);
+  doc.setTextColor(...grayColor);
+  doc.setFont("helvetica", "normal");
+
+  doc.text("Sub Total", totalsX, y);
+  doc.text(sym + formatAmount(safeSubtotal), pageWidth - margin, y, { align: "right" });
+  y += 6;
+
+  if (safeTaxRate > 0) {
+    doc.text("Tax (" + safeTaxRate + "%)", totalsX, y);
+    doc.text(sym + formatAmount(safeTaxAmount), pageWidth - margin, y, { align: "right" });
+    y += 6;
+  }
+
+  if (safeDiscount > 0) {
+    doc.text("Discount", totalsX, y);
+    doc.text("-" + sym + formatAmount(safeDiscount), pageWidth - margin, y, { align: "right" });
+    y += 6;
+  }
+
+  doc.setDrawColor(...primaryColor);
+  doc.setLineWidth(0.5);
+  doc.line(totalsX, y, pageWidth - margin, y);
+  y += 6;
+
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(...darkColor);
+  doc.text("Total", totalsX, y);
+  doc.text(sym + formatAmount(safeTotal), pageWidth - margin, y, { align: "right" });
+  y += 8;
+
+  doc.setFontSize(8);
+  doc.setFont("helvetica", "italic");
+  doc.setTextColor(...grayColor);
+  doc.text("Amount in words: " + numberToWords(safeTotal, invoice.currency || "INR"), margin, y);
+  y += 10;
+
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const checkPageBreak = (needed: number) => {
+    if (y + needed > pageHeight - 20) {
+      doc.addPage();
+      y = margin;
+    }
+  };
+
+  if (invoice.notes) {
+    const notesLines = doc.splitTextToSize(invoice.notes, contentWidth / 2);
+    checkPageBreak(notesLines.length * 4 + 12);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...primaryColor);
+    doc.text("Notes", margin, y);
+    y += 5;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...grayColor);
+    doc.text(notesLines, margin, y);
+    y += notesLines.length * 4 + 4;
+  }
+
+  if (invoice.terms) {
+    const termsLines = doc.splitTextToSize(invoice.terms, contentWidth / 2);
+    checkPageBreak(termsLines.length * 4 + 12);
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...primaryColor);
+    doc.text("Terms & Conditions", margin, y);
+    y += 5;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...grayColor);
+    doc.text(termsLines, margin, y);
+    y += termsLines.length * 4 + 4;
+  }
+
+  if (headerSettings?.bankName || headerSettings?.accountNumber || headerSettings?.ifscCode) {
+    checkPageBreak(30);
+    doc.setFillColor(...lightBg);
+    doc.roundedRect(margin, y, contentWidth, 24, 2, 2, "F");
+    y += 6;
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...primaryColor);
+    doc.text("Bank Details", margin + 5, y);
+    y += 5;
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...darkColor);
+    const bankInfo: string[] = [];
+    if (headerSettings.bankName) bankInfo.push("Bank: " + headerSettings.bankName);
+    if (headerSettings.accountNumber) bankInfo.push("A/C No: " + headerSettings.accountNumber);
+    if (headerSettings.ifscCode) bankInfo.push("IFSC: " + headerSettings.ifscCode);
+    doc.text(bankInfo.join("    |    "), margin + 5, y);
+    y += 12;
+  }
+
+  doc.setFontSize(8);
+  doc.setTextColor(...grayColor);
+  doc.setFont("helvetica", "italic");
+  const footerY = doc.internal.pageSize.getHeight() - 10;
+  doc.text("This is a computer-generated invoice.", pageWidth / 2, footerY, { align: "center" });
+
+  doc.save(`${invoice.invoiceNumber}.pdf`);
 }
 
 export default function InvoicesPage() {
@@ -345,6 +678,14 @@ export default function InvoicesPage() {
       });
     }
     setShowHeaderSettings(true);
+  };
+
+  const handleDownloadPDF = async (invoiceId: number) => {
+    try {
+      await generateInvoicePDF(invoiceId, headerSettings, currencies);
+    } catch {
+      toast({ title: "Failed to generate PDF", variant: "destructive" });
+    }
   };
 
   if (!user?.isAdmin) return null;
@@ -783,6 +1124,14 @@ export default function InvoicesPage() {
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDownloadPDF(inv.id)}
+                          data-testid={`button-download-invoice-${inv.id}`}
+                        >
+                          <Download className="w-4 h-4" />
+                        </Button>
                         <Button
                           variant="ghost"
                           size="icon"
