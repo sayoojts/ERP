@@ -79,6 +79,80 @@ export const salaryRevisionsRelations = relations(salaryRevisions, ({ one }) => 
   }),
 }));
 
+// === POLICIES ===
+export const policies = pgTable("policies", {
+  id: serial("id").primaryKey(),
+  title: varchar("title").notNull(),
+  fileName: varchar("file_name").notNull(),
+  fileData: text("file_data").notNull(),
+  mimeType: varchar("mime_type").notNull(),
+  uploadedAt: timestamp("uploaded_at").defaultNow(),
+});
+
+// === INVOICES ===
+export const invoiceStatuses = ["DRAFT", "SENT", "PAID", "OVERDUE", "CANCELLED"] as const;
+export const invoiceStatusEnum = z.enum(invoiceStatuses);
+
+export const invoices = pgTable("invoices", {
+  id: serial("id").primaryKey(),
+  invoiceNumber: varchar("invoice_number").notNull().unique(),
+  date: date("date").notNull(),
+  dueDate: date("due_date").notNull(),
+  customerName: varchar("customer_name").notNull(),
+  customerEmail: varchar("customer_email"),
+  customerAddress: text("customer_address"),
+  orderNumber: varchar("order_number"),
+  status: text("status", { enum: invoiceStatuses }).notNull().default("DRAFT"),
+  currency: varchar("currency").notNull().default("INR"),
+  subtotal: real("subtotal").notNull().default(0),
+  taxRate: real("tax_rate").notNull().default(0),
+  taxAmount: real("tax_amount").notNull().default(0),
+  discount: real("discount").notNull().default(0),
+  total: real("total").notNull().default(0),
+  notes: text("notes"),
+  terms: text("terms"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const invoiceItems = pgTable("invoice_items", {
+  id: serial("id").primaryKey(),
+  invoiceId: serial("invoice_id").references(() => invoices.id, { onDelete: 'cascade' }),
+  description: varchar("description").notNull(),
+  quantity: real("quantity").notNull().default(1),
+  rate: real("rate").notNull().default(0),
+  amount: real("amount").notNull().default(0),
+});
+
+export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
+  invoice: one(invoices, {
+    fields: [invoiceItems.invoiceId],
+    references: [invoices.id],
+  }),
+}));
+
+export const invoicesRelations = relations(invoices, ({ many }) => ({
+  items: many(invoiceItems),
+}));
+
+export const insertInvoiceSchema = createInsertSchema(invoices).omit({
+  id: true,
+  createdAt: true,
+  invoiceNumber: true,
+  subtotal: true,
+  taxAmount: true,
+  total: true,
+}).extend({
+  status: invoiceStatusEnum.optional(),
+  currency: z.string().default("INR"),
+  taxRate: z.number().min(0).optional(),
+  discount: z.number().min(0).optional(),
+  items: z.array(z.object({
+    description: z.string().min(1),
+    quantity: z.number().min(0),
+    rate: z.number().min(0),
+  })).min(1),
+});
+
 // === SYSTEM SETTINGS ===
 export const systemSettings = pgTable("system_settings", {
   id: serial("id").primaryKey(),
@@ -99,6 +173,10 @@ export type SystemSettings = typeof systemSettings.$inferSelect;
 export type InsertSystemSettings = z.infer<typeof insertSystemSettingsSchema>;
 export type Payslip = typeof payslips.$inferSelect;
 export type SalaryRevision = typeof salaryRevisions.$inferSelect;
+export type Policy = typeof policies.$inferSelect;
+export type Invoice = typeof invoices.$inferSelect;
+export type InvoiceItem = typeof invoiceItems.$inferSelect;
+export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
 
 export type CreateLeaveRequest = InsertLeave;
 export type UpdateUserRequest = Partial<Pick<User, "isAdmin" | "paidLeaveBalance" | "floatingLeaveBalance" | "employeeId" | "firstName" | "lastName" | "email">>;

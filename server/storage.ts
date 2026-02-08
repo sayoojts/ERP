@@ -1,8 +1,9 @@
 import { db } from "./db";
 import { eq, desc, sql, and } from "drizzle-orm";
 import {
-  users, leaves, systemSettings, payslips, salaryRevisions,
+  users, leaves, systemSettings, payslips, salaryRevisions, policies, invoices, invoiceItems,
   type User, type Leave, type SystemSettings, type Payslip, type SalaryRevision,
+  type Policy, type Invoice, type InvoiceItem,
   type InsertLeave, type UpdateUserRequest, type InsertSystemSettings,
   type CreateLeaveRequest
 } from "@shared/schema";
@@ -36,6 +37,27 @@ export interface IStorage {
   createSalaryRevision(data: { userId: string; title: string; effectiveDate: string; fileName: string; fileData: string; mimeType: string }): Promise<SalaryRevision>;
   getSalaryRevision(id: number): Promise<SalaryRevision | undefined>;
   deleteSalaryRevision(id: number): Promise<void>;
+
+  getPolicies(): Promise<Policy[]>;
+  createPolicy(data: { title: string; fileName: string; fileData: string; mimeType: string }): Promise<Policy>;
+  getPolicy(id: number): Promise<Policy | undefined>;
+  deletePolicy(id: number): Promise<void>;
+
+  getInvoices(): Promise<Invoice[]>;
+  getInvoice(id: number): Promise<(Invoice & { items: InvoiceItem[] }) | undefined>;
+  createInvoice(data: {
+    date: string; dueDate: string; customerName: string; customerEmail?: string;
+    customerAddress?: string; orderNumber?: string; status?: string; currency?: string;
+    taxRate?: number; discount?: number; notes?: string; terms?: string;
+    items: { description: string; quantity: number; rate: number }[];
+  }): Promise<Invoice & { items: InvoiceItem[] }>;
+  updateInvoice(id: number, data: {
+    date?: string; dueDate?: string; customerName?: string; customerEmail?: string;
+    customerAddress?: string; orderNumber?: string; status?: string; currency?: string;
+    taxRate?: number; discount?: number; notes?: string; terms?: string;
+    items?: { description: string; quantity: number; rate: number }[];
+  }): Promise<Invoice & { items: InvoiceItem[] }>;
+  deleteInvoice(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -264,6 +286,170 @@ export class DatabaseStorage implements IStorage {
 
   async deleteSalaryRevision(id: number): Promise<void> {
     await db.delete(salaryRevisions).where(eq(salaryRevisions.id, id));
+  }
+
+  // === POLICIES ===
+  async getPolicies(): Promise<Policy[]> {
+    return await db.select().from(policies).orderBy(desc(policies.uploadedAt));
+  }
+
+  async createPolicy(data: { title: string; fileName: string; fileData: string; mimeType: string }): Promise<Policy> {
+    const [policy] = await db.insert(policies).values(data).returning();
+    return policy;
+  }
+
+  async getPolicy(id: number): Promise<Policy | undefined> {
+    const [policy] = await db.select().from(policies).where(eq(policies.id, id));
+    return policy;
+  }
+
+  async deletePolicy(id: number): Promise<void> {
+    await db.delete(policies).where(eq(policies.id, id));
+  }
+
+  // === INVOICES ===
+  async getInvoices(): Promise<Invoice[]> {
+    return await db.select().from(invoices).orderBy(desc(invoices.createdAt));
+  }
+
+  async getInvoice(id: number): Promise<(Invoice & { items: InvoiceItem[] }) | undefined> {
+    const [invoice] = await db.select().from(invoices).where(eq(invoices.id, id));
+    if (!invoice) return undefined;
+    const items = await db.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, id));
+    return { ...invoice, items };
+  }
+
+  private async generateInvoiceNumber(): Promise<string> {
+    const year = new Date().getFullYear();
+    const result = await db.select({ count: sql<number>`count(*)` })
+      .from(invoices)
+      .where(sql`EXTRACT(YEAR FROM ${invoices.createdAt}) = ${year}`);
+    const count = Number(result[0]?.count || 0) + 1;
+    return `INV-${year}-${String(count).padStart(4, '0')}`;
+  }
+
+  async createInvoice(data: {
+    date: string; dueDate: string; customerName: string; customerEmail?: string;
+    customerAddress?: string; orderNumber?: string; status?: string; currency?: string;
+    taxRate?: number; discount?: number; notes?: string; terms?: string;
+    items: { description: string; quantity: number; rate: number }[];
+  }): Promise<Invoice & { items: InvoiceItem[] }> {
+    return await db.transaction(async (tx) => {
+      const invoiceNumber = await this.generateInvoiceNumber();
+
+      const subtotal = data.items.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
+      const taxRate = data.taxRate || 0;
+      const taxAmount = subtotal * (taxRate / 100);
+      const discount = data.discount || 0;
+      const total = subtotal + taxAmount - discount;
+
+      const [invoice] = await tx.insert(invoices).values({
+        invoiceNumber,
+        date: data.date,
+        dueDate: data.dueDate,
+        customerName: data.customerName,
+        customerEmail: data.customerEmail || null,
+        customerAddress: data.customerAddress || null,
+        orderNumber: data.orderNumber || null,
+        status: data.status || "DRAFT",
+        currency: data.currency || "INR",
+        subtotal,
+        taxRate,
+        taxAmount,
+        discount,
+        total,
+        notes: data.notes || null,
+        terms: data.terms || null,
+      }).returning();
+
+      const createdItems: InvoiceItem[] = [];
+      for (const item of data.items) {
+        const amount = item.quantity * item.rate;
+        const [created] = await tx.insert(invoiceItems).values({
+          invoiceId: invoice.id,
+          description: item.description,
+          quantity: item.quantity,
+          rate: item.rate,
+          amount,
+        }).returning();
+        createdItems.push(created);
+      }
+
+      return { ...invoice, items: createdItems };
+    });
+  }
+
+  async updateInvoice(id: number, data: {
+    date?: string; dueDate?: string; customerName?: string; customerEmail?: string;
+    customerAddress?: string; orderNumber?: string; status?: string; currency?: string;
+    taxRate?: number; discount?: number; notes?: string; terms?: string;
+    items?: { description: string; quantity: number; rate: number }[];
+  }): Promise<Invoice & { items: InvoiceItem[] }> {
+    return await db.transaction(async (tx) => {
+      const updateFields: any = {};
+      if (data.date !== undefined) updateFields.date = data.date;
+      if (data.dueDate !== undefined) updateFields.dueDate = data.dueDate;
+      if (data.customerName !== undefined) updateFields.customerName = data.customerName;
+      if (data.customerEmail !== undefined) updateFields.customerEmail = data.customerEmail;
+      if (data.customerAddress !== undefined) updateFields.customerAddress = data.customerAddress;
+      if (data.orderNumber !== undefined) updateFields.orderNumber = data.orderNumber;
+      if (data.status !== undefined) updateFields.status = data.status;
+      if (data.currency !== undefined) updateFields.currency = data.currency;
+      if (data.notes !== undefined) updateFields.notes = data.notes;
+      if (data.terms !== undefined) updateFields.terms = data.terms;
+
+      if (data.items) {
+        await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, id));
+
+        const subtotal = data.items.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
+        const taxRate = data.taxRate ?? 0;
+        const taxAmount = subtotal * (taxRate / 100);
+        const discount = data.discount ?? 0;
+        const total = subtotal + taxAmount - discount;
+
+        updateFields.subtotal = subtotal;
+        updateFields.taxRate = taxRate;
+        updateFields.taxAmount = taxAmount;
+        updateFields.discount = discount;
+        updateFields.total = total;
+
+        for (const item of data.items) {
+          const amount = item.quantity * item.rate;
+          await tx.insert(invoiceItems).values({
+            invoiceId: id,
+            description: item.description,
+            quantity: item.quantity,
+            rate: item.rate,
+            amount,
+          });
+        }
+      } else if (data.taxRate !== undefined || data.discount !== undefined) {
+        const existingItems = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, id));
+        const subtotal = existingItems.reduce((sum, item) => sum + item.amount, 0);
+        const taxRate = data.taxRate ?? 0;
+        const taxAmount = subtotal * (taxRate / 100);
+        const discount = data.discount ?? 0;
+        updateFields.subtotal = subtotal;
+        updateFields.taxRate = taxRate;
+        updateFields.taxAmount = taxAmount;
+        updateFields.discount = discount;
+        updateFields.total = subtotal + taxAmount - discount;
+      }
+
+      if (Object.keys(updateFields).length > 0) {
+        await tx.update(invoices).set(updateFields).where(eq(invoices.id, id));
+      }
+
+      const [invoice] = await tx.select().from(invoices).where(eq(invoices.id, id));
+      const items = await tx.select().from(invoiceItems).where(eq(invoiceItems.invoiceId, id));
+
+      if (!invoice) throw new Error("Invoice not found");
+      return { ...invoice, items };
+    });
+  }
+
+  async deleteInvoice(id: number): Promise<void> {
+    await db.delete(invoices).where(eq(invoices.id, id));
   }
 }
 

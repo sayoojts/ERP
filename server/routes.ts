@@ -377,6 +377,98 @@ export async function registerRoutes(
     res.status(204).send();
   });
 
+  // === POLICIES API ===
+
+  app.get(api.policies.list.path, isAuthenticated, async (req, res) => {
+    const all = await storage.getPolicies();
+    const safe = all.map(({ fileData, ...rest }) => rest);
+    res.json(safe);
+  });
+
+  app.post(api.policies.upload.path, isAdmin, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "File is required" });
+      const { title } = req.body;
+      if (!title) return res.status(400).json({ message: "Title is required" });
+
+      const fileData = req.file.buffer.toString('base64');
+      const policy = await storage.createPolicy({
+        title,
+        fileName: req.file.originalname,
+        fileData,
+        mimeType: req.file.mimetype,
+      });
+
+      const { fileData: _, ...safe } = policy;
+      res.status(201).json(safe);
+    } catch (err) {
+      res.status(400).json({ message: "Upload failed" });
+    }
+  });
+
+  app.get(api.policies.download.path, isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const policy = await storage.getPolicy(id);
+    if (!policy) return res.status(404).json({ message: "Policy not found" });
+
+    const buffer = Buffer.from(policy.fileData, 'base64');
+    res.setHeader('Content-Disposition', `attachment; filename="${policy.fileName}"`);
+    res.setHeader('Content-Type', policy.mimeType);
+    res.send(buffer);
+  });
+
+  app.delete(api.policies.delete.path, isAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    await storage.deletePolicy(id);
+    res.status(204).send();
+  });
+
+  // === INVOICES API (Admin only) ===
+
+  app.get(api.invoices.list.path, isAdmin, async (req, res) => {
+    const all = await storage.getInvoices();
+    res.json(all);
+  });
+
+  app.get(api.invoices.get.path, isAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const invoice = await storage.getInvoice(id);
+    if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+    res.json(invoice);
+  });
+
+  app.post(api.invoices.create.path, isAdmin, async (req, res) => {
+    try {
+      const input = api.invoices.create.input.parse(req.body);
+      const invoice = await storage.createInvoice(input);
+      res.status(201).json(invoice);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      res.status(400).json({ message: "Failed to create invoice" });
+    }
+  });
+
+  app.patch(api.invoices.update.path, isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const invoice = await storage.updateInvoice(id, req.body);
+      res.json(invoice);
+    } catch (err) {
+      if (err instanceof Error && err.message === "Invoice not found") {
+        return res.status(404).json({ message: "Invoice not found" });
+      }
+      res.status(400).json({ message: "Failed to update invoice" });
+    }
+  });
+
+  app.delete(api.invoices.delete.path, isAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    await storage.deleteInvoice(id);
+    res.status(204).send();
+  });
+
   // === SETTINGS API ===
 
   app.get(api.settings.get.path, isAuthenticated, async (req, res) => {

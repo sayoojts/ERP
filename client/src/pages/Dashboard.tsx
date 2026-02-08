@@ -13,7 +13,9 @@ import {
   Shield,
   ChevronLeft,
   ChevronRight,
-  Menu
+  Menu,
+  BookOpen,
+  Receipt
 } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
@@ -21,13 +23,17 @@ import AttendancePage from "./AttendancePage";
 import PayslipsPage from "./PayslipsPage";
 import SalaryRevisionsPage from "./SalaryRevisionsPage";
 import AccountPage from "./AccountPage";
+import PoliciesPage from "./PoliciesPage";
+import InvoicesPage from "./InvoicesPage";
 
-type Section = "attendance" | "payslips" | "salary-revisions" | "account";
+type Section = "attendance" | "payslips" | "salary-revisions" | "policies" | "invoices" | "account";
 
-const navItems: { key: Section; label: string; icon: typeof CalendarDays }[] = [
+const navItems: { key: Section; label: string; icon: typeof CalendarDays; adminOnly?: boolean }[] = [
   { key: "attendance", label: "Attendance Management", icon: CalendarDays },
   { key: "payslips", label: "Payslips", icon: FileText },
   { key: "salary-revisions", label: "Salary Revisions", icon: TrendingUp },
+  { key: "policies", label: "Policies", icon: BookOpen },
+  { key: "invoices", label: "Invoices", icon: Receipt, adminOnly: true },
   { key: "account", label: "Account", icon: UserCog },
 ];
 
@@ -65,7 +71,7 @@ export default function Dashboard() {
         </div>
 
         <nav className="flex-1 py-4 space-y-1 px-2">
-          {navItems.map((item) => {
+          {navItems.filter(item => !item.adminOnly || user.isAdmin).map((item) => {
             const Icon = item.icon;
             const isActive = activeSection === item.key;
             return (
@@ -160,6 +166,8 @@ export default function Dashboard() {
           {activeSection === "attendance" && <AttendancePage />}
           {activeSection === "payslips" && <PayslipsPage />}
           {activeSection === "salary-revisions" && <SalaryRevisionsPage />}
+          {activeSection === "policies" && <PoliciesPage />}
+          {activeSection === "invoices" && user.isAdmin && <InvoicesPage />}
           {activeSection === "account" && <AccountPage />}
         </main>
       </div>

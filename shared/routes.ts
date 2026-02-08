@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertLeaveSchema, insertSystemSettingsSchema, loginSchema, createEmployeeSchema, leaves, users, systemSettings, payslips, salaryRevisions } from './schema';
+import { insertLeaveSchema, insertSystemSettingsSchema, insertInvoiceSchema, loginSchema, createEmployeeSchema, leaves, users, systemSettings, payslips, salaryRevisions, policies, invoices, invoiceItems } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -196,6 +196,83 @@ export const api = {
     delete: {
       method: 'DELETE' as const,
       path: '/api/salary-revisions/:id' as const,
+      responses: {
+        204: z.void(),
+        404: errorSchemas.notFound,
+      },
+    },
+  },
+  policies: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/policies' as const,
+      responses: {
+        200: z.array(z.custom<typeof policies.$inferSelect>()),
+      },
+    },
+    upload: {
+      method: 'POST' as const,
+      path: '/api/policies' as const,
+      responses: {
+        201: z.custom<typeof policies.$inferSelect>(),
+        400: errorSchemas.validation,
+      },
+    },
+    download: {
+      method: 'GET' as const,
+      path: '/api/policies/:id/download' as const,
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/policies/:id' as const,
+      responses: {
+        204: z.void(),
+        404: errorSchemas.notFound,
+      },
+    },
+  },
+  invoices: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/invoices' as const,
+      responses: {
+        200: z.array(z.custom<typeof invoices.$inferSelect>()),
+      },
+    },
+    get: {
+      method: 'GET' as const,
+      path: '/api/invoices/:id' as const,
+      responses: {
+        200: z.custom<typeof invoices.$inferSelect & { items: (typeof invoiceItems.$inferSelect)[] }>(),
+        404: errorSchemas.notFound,
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/invoices' as const,
+      input: insertInvoiceSchema,
+      responses: {
+        201: z.custom<typeof invoices.$inferSelect>(),
+        400: errorSchemas.validation,
+      },
+    },
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/invoices/:id' as const,
+      input: insertInvoiceSchema.partial(),
+      responses: {
+        200: z.custom<typeof invoices.$inferSelect>(),
+        400: errorSchemas.validation,
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/invoices/:id' as const,
       responses: {
         204: z.void(),
         404: errorSchemas.notFound,
