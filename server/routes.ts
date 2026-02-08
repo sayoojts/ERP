@@ -4,6 +4,12 @@ import { storage } from "./storage";
 import { setupSession, isAuthenticated, hashPassword, comparePasswords } from "./auth";
 import { api } from "@shared/routes";
 import { z } from "zod";
+import multer from "multer";
+
+const upload = multer({ 
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 10 * 1024 * 1024 },
+});
 
 async function seedAdmin() {
   const existing = await storage.getUserByUsername("admin");
@@ -70,7 +76,6 @@ export async function registerRoutes(
     res.json(safeUser);
   });
 
-  // Middleware to check for Admin
   const isAdmin = async (req: any, res: any, next: any) => {
     if (!req.session?.userId) return res.sendStatus(401);
     const user = await storage.getUser(req.session.userId);
@@ -80,6 +85,47 @@ export async function registerRoutes(
       res.status(403).json({ message: "Admin access required" });
     }
   };
+
+  // === ACCOUNT (Self-update) ===
+
+  app.patch(api.account.update.path, isAuthenticated, async (req, res) => {
+    try {
+      const input = api.account.update.input.parse(req.body);
+      const userId = req.session.userId!;
+      const user = await storage.getUser(userId);
+      if (!user) return res.status(404).json({ message: "User not found" });
+
+      if (input.newPassword) {
+        if (!input.currentPassword) {
+          return res.status(400).json({ message: "Current password is required to set a new password" });
+        }
+        const isValid = await comparePasswords(input.currentPassword, user.password);
+        if (!isValid) {
+          return res.status(400).json({ message: "Current password is incorrect" });
+        }
+        const hashed = await hashPassword(input.newPassword);
+        await storage.updateUserPassword(userId, hashed);
+      }
+
+      const updates: any = {};
+      if (input.firstName !== undefined) updates.firstName = input.firstName;
+      if (input.lastName !== undefined) updates.lastName = input.lastName;
+
+      if (Object.keys(updates).length > 0) {
+        const updated = await storage.updateUser(userId, updates);
+        const { password: _, ...safeUser } = updated;
+        return res.json(safeUser);
+      }
+
+      const { password: _, ...safeUser } = (await storage.getUser(userId))!;
+      res.json(safeUser);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      res.status(400).json({ message: "Update failed" });
+    }
+  });
 
   // === USERS API (Admin only) ===
 
@@ -97,10 +143,18 @@ export async function registerRoutes(
         return res.status(400).json({ message: "Username already exists" });
       }
 
+      if (input.employeeId) {
+        const existingEmp = await storage.getUserByEmployeeId(input.employeeId);
+        if (existingEmp) {
+          return res.status(400).json({ message: "Employee ID already exists" });
+        }
+      }
+
       const hashedPassword = await hashPassword(input.password);
       const user = await storage.createUser({
         username: input.username,
         password: hashedPassword,
+        employeeId: input.employeeId,
         firstName: input.firstName,
         lastName: input.lastName,
         email: input.email || undefined,
@@ -120,10 +174,21 @@ export async function registerRoutes(
     const id = req.params.id;
     try {
       const input = api.users.update.input.parse(req.body);
+
+      if (input.employeeId !== undefined) {
+        const existingEmp = await storage.getUserByEmployeeId(input.employeeId);
+        if (existingEmp && existingEmp.id !== id) {
+          return res.status(400).json({ message: "Employee ID already exists" });
+        }
+      }
+
       const user = await storage.updateUser(id, input);
       const { password: _, ...safeUser } = user;
       res.json(safeUser);
     } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
       res.status(400).json({ message: "Invalid update data" });
     }
   });
@@ -183,6 +248,133 @@ export async function registerRoutes(
     } else {
       res.status(403).json({ message: "Unauthorized" });
     }
+  });
+
+  // === PAYSLIPS API ===
+
+  app.get(api.payslips.list.path, isAuthenticated, async (req, res) => {
+    const user = await storage.getUser(req.session.userId!);
+    if (user?.isAdmin) {
+      const targetUserId = req.query.userId as string | undefined;
+      const all = await storage.getPayslips(targetUserId);
+      const safe = all.map(({ fileData, ...rest }) => rest);
+      res.json(safe);
+    } else {
+      const userPayslips = await storage.getPayslips(user?.id);
+      const safe = userPayslips.map(({ fileData, ...rest }) => rest);
+      res.json(safe);
+    }
+  });
+
+  app.post(api.payslips.upload.path, isAdmin, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "File is required" });
+      const { userId, title, month, year } = req.body;
+      if (!userId || !title || !month || !year) {
+        return res.status(400).json({ message: "userId, title, month, and year are required" });
+      }
+
+      const fileData = req.file.buffer.toString('base64');
+      const payslip = await storage.createPayslip({
+        userId,
+        title,
+        month,
+        year,
+        fileName: req.file.originalname,
+        fileData,
+        mimeType: req.file.mimetype,
+      });
+
+      const { fileData: _, ...safe } = payslip;
+      res.status(201).json(safe);
+    } catch (err) {
+      res.status(400).json({ message: "Upload failed" });
+    }
+  });
+
+  app.get(api.payslips.download.path, isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const payslip = await storage.getPayslip(id);
+    if (!payslip) return res.status(404).json({ message: "Payslip not found" });
+
+    const user = await storage.getUser(req.session.userId!);
+    if (!user?.isAdmin && payslip.userId !== req.session.userId) {
+      return res.status(403).json({ message: "Unauthorized" });
+    }
+
+    const buffer = Buffer.from(payslip.fileData, 'base64');
+    res.setHeader('Content-Disposition', `attachment; filename="${payslip.fileName}"`);
+    res.setHeader('Content-Type', payslip.mimeType);
+    res.send(buffer);
+  });
+
+  app.delete(api.payslips.delete.path, isAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    await storage.deletePayslip(id);
+    res.status(204).send();
+  });
+
+  // === SALARY REVISIONS API ===
+
+  app.get(api.salaryRevisions.list.path, isAuthenticated, async (req, res) => {
+    const user = await storage.getUser(req.session.userId!);
+    if (user?.isAdmin) {
+      const targetUserId = req.query.userId as string | undefined;
+      const all = await storage.getSalaryRevisions(targetUserId);
+      const safe = all.map(({ fileData, ...rest }) => rest);
+      res.json(safe);
+    } else {
+      const userRevisions = await storage.getSalaryRevisions(user?.id);
+      const safe = userRevisions.map(({ fileData, ...rest }) => rest);
+      res.json(safe);
+    }
+  });
+
+  app.post(api.salaryRevisions.upload.path, isAdmin, upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) return res.status(400).json({ message: "File is required" });
+      const { userId, title, effectiveDate } = req.body;
+      if (!userId || !title || !effectiveDate) {
+        return res.status(400).json({ message: "userId, title, and effectiveDate are required" });
+      }
+
+      const fileData = req.file.buffer.toString('base64');
+      const revision = await storage.createSalaryRevision({
+        userId,
+        title,
+        effectiveDate,
+        fileName: req.file.originalname,
+        fileData,
+        mimeType: req.file.mimetype,
+      });
+
+      const { fileData: _, ...safe } = revision;
+      res.status(201).json(safe);
+    } catch (err) {
+      res.status(400).json({ message: "Upload failed" });
+    }
+  });
+
+  app.get(api.salaryRevisions.download.path, isAuthenticated, async (req, res) => {
+    const id = parseInt(req.params.id);
+    const revision = await storage.getSalaryRevision(id);
+    if (!revision) return res.status(404).json({ message: "Salary revision not found" });
+
+    const user = await storage.getUser(req.session.userId!);
+    if (!user?.isAdmin && revision.userId !== req.session.userId) {
+      return res.status(403).json({ message: "Unauthorized" });
+    }
+
+    const buffer = Buffer.from(revision.fileData, 'base64');
+    res.setHeader('Content-Disposition', `attachment; filename="${revision.fileName}"`);
+    res.setHeader('Content-Type', revision.mimeType);
+    res.send(buffer);
+  });
+
+  app.delete(api.salaryRevisions.delete.path, isAdmin, async (req, res) => {
+    const id = parseInt(req.params.id);
+    await storage.deleteSalaryRevision(id);
+    res.status(204).send();
   });
 
   // === SETTINGS API ===

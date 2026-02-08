@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertLeaveSchema, insertSystemSettingsSchema, loginSchema, createEmployeeSchema, leaves, users, systemSettings } from './schema';
+import { insertLeaveSchema, insertSystemSettingsSchema, loginSchema, createEmployeeSchema, leaves, users, systemSettings, payslips, salaryRevisions } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -70,6 +70,7 @@ export const api = {
         isAdmin: z.boolean().optional(),
         paidLeaveBalance: z.number().optional(),
         floatingLeaveBalance: z.number().optional(),
+        employeeId: z.string().optional(),
         firstName: z.string().optional(),
         lastName: z.string().optional(),
         email: z.string().optional(),
@@ -87,6 +88,22 @@ export const api = {
         204: z.void(),
         403: errorSchemas.unauthorized,
         404: errorSchemas.notFound,
+      },
+    },
+  },
+  account: {
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/account' as const,
+      input: z.object({
+        firstName: z.string().min(1).optional(),
+        lastName: z.string().min(1).optional(),
+        currentPassword: z.string().optional(),
+        newPassword: z.string().min(6).optional(),
+      }),
+      responses: {
+        200: z.custom<typeof users.$inferSelect>(),
+        400: errorSchemas.validation,
       },
     },
   },
@@ -113,6 +130,72 @@ export const api = {
     delete: {
       method: 'DELETE' as const,
       path: '/api/leaves/:id' as const,
+      responses: {
+        204: z.void(),
+        404: errorSchemas.notFound,
+      },
+    },
+  },
+  payslips: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/payslips' as const,
+      responses: {
+        200: z.array(z.custom<typeof payslips.$inferSelect>()),
+      },
+    },
+    upload: {
+      method: 'POST' as const,
+      path: '/api/payslips' as const,
+      responses: {
+        201: z.custom<typeof payslips.$inferSelect>(),
+        400: errorSchemas.validation,
+      },
+    },
+    download: {
+      method: 'GET' as const,
+      path: '/api/payslips/:id/download' as const,
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/payslips/:id' as const,
+      responses: {
+        204: z.void(),
+        404: errorSchemas.notFound,
+      },
+    },
+  },
+  salaryRevisions: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/salary-revisions' as const,
+      responses: {
+        200: z.array(z.custom<typeof salaryRevisions.$inferSelect>()),
+      },
+    },
+    upload: {
+      method: 'POST' as const,
+      path: '/api/salary-revisions' as const,
+      responses: {
+        201: z.custom<typeof salaryRevisions.$inferSelect>(),
+        400: errorSchemas.validation,
+      },
+    },
+    download: {
+      method: 'GET' as const,
+      path: '/api/salary-revisions/:id/download' as const,
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/salary-revisions/:id' as const,
       responses: {
         204: z.void(),
         404: errorSchemas.notFound,

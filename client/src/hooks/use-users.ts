@@ -19,7 +19,7 @@ export function useCreateUser() {
   const { toast } = useToast();
 
   return useMutation({
-    mutationFn: async (data: { username: string; password: string; firstName: string; lastName: string; email?: string }) => {
+    mutationFn: async (data: { username: string; password: string; employeeId: string; firstName: string; lastName: string; email?: string }) => {
       const res = await fetch(api.users.create.path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },

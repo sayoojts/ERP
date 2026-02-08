@@ -3,6 +3,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useUsers, useCreateUser, useUpdateUser, useDeleteUser } from "@/hooks/use-users";
 import { useLeaves, useDeleteLeave } from "@/hooks/use-leaves";
 import { useSettings, useUpdateSettings } from "@/hooks/use-settings";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   Button, Card, Dialog, DialogContent, DialogHeader,
   DialogTitle, DialogTrigger, Input, Label, Tabs, TabsContent,
@@ -10,11 +11,12 @@ import {
 } from "@/components/ui/custom-ui";
 import {
   Users, Calendar, Settings, Trash2, Edit2,
-  ShieldCheck, ChevronLeft, UserPlus
+  ShieldCheck, ChevronLeft, UserPlus, FileText, TrendingUp, Upload
 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import { format } from "date-fns";
 import { type User } from "@shared/schema";
+import { useToast } from "@/hooks/use-toast";
 
 export default function Admin() {
   const { user } = useAuth();
@@ -36,21 +38,27 @@ export default function Admin() {
           </Link>
           <h1 className="text-2xl font-bold">Admin Dashboard</h1>
         </div>
-        <div className="text-xs text-muted-foreground bg-accent/50 px-3 py-1 rounded-full">
+        <div className="text-xs text-muted-foreground bg-accent/50 px-3 py-1 rounded-md">
           Administrator Mode
         </div>
       </header>
 
       <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
         <Tabs defaultValue="employees" className="w-full">
-          <TabsList className="mb-8 w-full sm:w-auto grid grid-cols-3 sm:flex">
-            <TabsTrigger value="employees" className="flex items-center gap-2 px-6" data-testid="tab-employees">
+          <TabsList className="mb-8 w-full sm:w-auto grid grid-cols-5 sm:flex">
+            <TabsTrigger value="employees" className="flex items-center gap-2 px-4" data-testid="tab-employees">
               <Users className="w-4 h-4" /> Employees
             </TabsTrigger>
-            <TabsTrigger value="leaves" className="flex items-center gap-2 px-6" data-testid="tab-leaves">
-              <Calendar className="w-4 h-4" /> All Leaves
+            <TabsTrigger value="leaves" className="flex items-center gap-2 px-4" data-testid="tab-leaves">
+              <Calendar className="w-4 h-4" /> Leaves
             </TabsTrigger>
-            <TabsTrigger value="settings" className="flex items-center gap-2 px-6" data-testid="tab-settings">
+            <TabsTrigger value="payslips" className="flex items-center gap-2 px-4" data-testid="tab-payslips">
+              <FileText className="w-4 h-4" /> Payslips
+            </TabsTrigger>
+            <TabsTrigger value="revisions" className="flex items-center gap-2 px-4" data-testid="tab-revisions">
+              <TrendingUp className="w-4 h-4" /> Revisions
+            </TabsTrigger>
+            <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
               <Settings className="w-4 h-4" /> Settings
             </TabsTrigger>
           </TabsList>
@@ -61,6 +69,14 @@ export default function Admin() {
 
           <TabsContent value="leaves">
             <LeavesTab />
+          </TabsContent>
+
+          <TabsContent value="payslips">
+            <PayslipsAdminTab />
+          </TabsContent>
+
+          <TabsContent value="revisions">
+            <SalaryRevisionsAdminTab />
           </TabsContent>
 
           <TabsContent value="settings">
@@ -83,6 +99,7 @@ function EmployeesTab() {
   const [newEmployee, setNewEmployee] = useState({
     username: "",
     password: "",
+    employeeId: "",
     firstName: "",
     lastName: "",
     email: "",
@@ -93,7 +110,7 @@ function EmployeesTab() {
     try {
       await createUserMutation.mutateAsync(newEmployee);
       setIsAddDialogOpen(false);
-      setNewEmployee({ username: "", password: "", firstName: "", lastName: "", email: "" });
+      setNewEmployee({ username: "", password: "", employeeId: "", firstName: "", lastName: "", email: "" });
     } catch {
     }
   };
@@ -120,6 +137,16 @@ function EmployeesTab() {
               <DialogTitle>Add New Employee</DialogTitle>
             </DialogHeader>
             <form onSubmit={handleAddEmployee} className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label>Employee ID</Label>
+                <Input
+                  data-testid="input-new-employeeid"
+                  value={newEmployee.employeeId}
+                  onChange={(e) => setNewEmployee({ ...newEmployee, employeeId: e.target.value })}
+                  required
+                  placeholder="EMP001"
+                />
+              </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>First Name</Label>
@@ -191,6 +218,7 @@ function EmployeesTab() {
           <table className="w-full text-sm" data-testid="table-employees">
             <thead className="bg-muted/50 border-b">
               <tr>
+                <th className="px-6 py-4 text-left font-medium text-muted-foreground">Emp ID</th>
                 <th className="px-6 py-4 text-left font-medium text-muted-foreground">Employee</th>
                 <th className="px-6 py-4 text-left font-medium text-muted-foreground">Username</th>
                 <th className="px-6 py-4 text-left font-medium text-muted-foreground">Role</th>
@@ -202,6 +230,9 @@ function EmployeesTab() {
             <tbody className="divide-y">
               {usersList?.map((u: any) => (
                 <tr key={u.id} className="hover:bg-muted/30 transition-colors" data-testid={`row-user-${u.id}`}>
+                  <td className="px-6 py-4 font-mono text-xs">
+                    {u.employeeId || "-"}
+                  </td>
                   <td className="px-6 py-4">
                     <div className="font-medium">{u.firstName} {u.lastName}</div>
                     <div className="text-muted-foreground text-xs">{u.email || "-"}</div>
@@ -234,7 +265,7 @@ function EmployeesTab() {
               ))}
               {(!usersList || usersList.length === 0) && (
                 <tr>
-                  <td colSpan={6} className="p-8 text-center text-muted-foreground">
+                  <td colSpan={7} className="p-8 text-center text-muted-foreground">
                     No employees found. Add your first employee above.
                   </td>
                 </tr>
@@ -256,6 +287,9 @@ function EmployeesTab() {
                 const formData = new FormData(e.currentTarget);
                 updateUser({
                   id: editingUser.id,
+                  employeeId: formData.get("employeeId") as string,
+                  firstName: formData.get("firstName") as string,
+                  lastName: formData.get("lastName") as string,
                   isAdmin: formData.get("role") === "admin",
                   paidLeaveBalance: Number(formData.get("paid")),
                   floatingLeaveBalance: Number(formData.get("floating")),
@@ -264,11 +298,25 @@ function EmployeesTab() {
               className="space-y-4 mt-4"
             >
               <div className="space-y-2">
+                <Label>Employee ID</Label>
+                <Input name="employeeId" defaultValue={editingUser.employeeId || ""} data-testid="input-edit-employeeid" placeholder="EMP001" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>First Name</Label>
+                  <Input name="firstName" defaultValue={editingUser.firstName || ""} data-testid="input-edit-firstname" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Last Name</Label>
+                  <Input name="lastName" defaultValue={editingUser.lastName || ""} data-testid="input-edit-lastname" />
+                </div>
+              </div>
+              <div className="space-y-2">
                 <Label>Role</Label>
                 <select
                   name="role"
                   defaultValue={editingUser.isAdmin ? "admin" : "user"}
-                  className="w-full h-10 rounded-lg border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   data-testid="select-role"
                 >
                   <option value="user">Employee</option>
@@ -362,6 +410,339 @@ function LeavesTab() {
         </table>
       </div>
     </Card>
+  );
+}
+
+function PayslipsAdminTab() {
+  const { data: usersList } = useUsers();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+
+  const { data: allPayslips, isLoading } = useQuery<any[]>({
+    queryKey: ["/api/payslips"],
+    queryFn: async () => {
+      const res = await fetch("/api/payslips", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch payslips");
+      return res.json();
+    },
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      const res = await fetch("/api/payslips", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Upload failed");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payslips"] });
+      setIsUploadOpen(false);
+      toast({ title: "Payslip uploaded successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/payslips/${id}`, { method: "DELETE", credentials: "include" });
+      if (!res.ok) throw new Error("Delete failed");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/payslips"] });
+      toast({ title: "Payslip deleted" });
+    },
+  });
+
+  const handleUpload = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    uploadMutation.mutate(formData);
+  };
+
+  const nonAdminUsers = usersList?.filter((u: any) => !u.isAdmin) || [];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center flex-wrap gap-4">
+        <div>
+          <h3 className="text-lg font-semibold">Payslip Management</h3>
+          <p className="text-sm text-muted-foreground">Upload and manage employee payslips</p>
+        </div>
+
+        <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2" data-testid="button-upload-payslip">
+              <Upload className="w-4 h-4" />
+              Upload Payslip
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Upload Payslip</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleUpload} className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label>Employee</Label>
+                <select
+                  name="userId"
+                  required
+                  className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="select-payslip-user"
+                >
+                  <option value="">Select employee...</option>
+                  {nonAdminUsers.map((u: any) => (
+                    <option key={u.id} value={u.id}>
+                      {u.firstName} {u.lastName} ({u.employeeId || u.username})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label>Title</Label>
+                <Input name="title" required placeholder="January 2026 Payslip" data-testid="input-payslip-title" />
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Month</Label>
+                  <select
+                    name="month"
+                    required
+                    className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    data-testid="select-payslip-month"
+                  >
+                    {["01","02","03","04","05","06","07","08","09","10","11","12"].map(m => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Year</Label>
+                  <Input name="year" required defaultValue="2026" data-testid="input-payslip-year" />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>File (PDF, image, etc.)</Label>
+                <Input name="file" type="file" required data-testid="input-payslip-file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" />
+              </div>
+              <div className="flex justify-end gap-2 pt-4">
+                <Button type="button" variant="ghost" onClick={() => setIsUploadOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={uploadMutation.isPending} data-testid="button-submit-payslip">
+                  {uploadMutation.isPending ? "Uploading..." : "Upload"}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card className="overflow-hidden">
+        {isLoading ? (
+          <div className="p-8 text-center text-muted-foreground">Loading...</div>
+        ) : !allPayslips || allPayslips.length === 0 ? (
+          <div className="p-8 text-center text-muted-foreground">No payslips uploaded yet.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="table-admin-payslips">
+              <thead className="bg-muted/50 border-b">
+                <tr>
+                  <th className="px-6 py-4 text-left font-medium text-muted-foreground">Employee</th>
+                  <th className="px-6 py-4 text-left font-medium text-muted-foreground">Title</th>
+                  <th className="px-6 py-4 text-left font-medium text-muted-foreground">Period</th>
+                  <th className="px-6 py-4 text-left font-medium text-muted-foreground">File</th>
+                  <th className="px-6 py-4 text-right font-medium text-muted-foreground">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {allPayslips.map((p: any) => (
+                  <tr key={p.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-6 py-4 font-medium">
+                      {p.user ? `${p.user.firstName} ${p.user.lastName}` : "-"}
+                    </td>
+                    <td className="px-6 py-4">{p.title}</td>
+                    <td className="px-6 py-4 text-muted-foreground">{p.month}/{p.year}</td>
+                    <td className="px-6 py-4 text-muted-foreground text-xs">{p.fileName}</td>
+                    <td className="px-6 py-4 text-right">
+                      <Button variant="destructive" className="h-8 w-8 p-0 rounded-full" onClick={() => deleteMutation.mutate(p.id)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}
+
+function SalaryRevisionsAdminTab() {
+  const { data: usersList } = useUsers();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const [isUploadOpen, setIsUploadOpen] = useState(false);
+
+  const { data: allRevisions, isLoading } = useQuery<any[]>({
+    queryKey: ["/api/salary-revisions"],
+    queryFn: async () => {
+      const res = await fetch("/api/salary-revisions", { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch salary revisions");
+      return res.json();
+    },
+  });
+
+  const uploadMutation = useMutation({
+    mutationFn: async (formData: FormData) => {
+      const res = await fetch("/api/salary-revisions", {
+        method: "POST",
+        body: formData,
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.message || "Upload failed");
+      }
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/salary-revisions"] });
+      setIsUploadOpen(false);
+      toast({ title: "Salary revision uploaded successfully" });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Upload failed", description: error.message, variant: "destructive" });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const res = await fetch(`/api/salary-revisions/${id}`, { method: "DELETE", credentials: "include" });
+      if (!res.ok) throw new Error("Delete failed");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/salary-revisions"] });
+      toast({ title: "Salary revision deleted" });
+    },
+  });
+
+  const handleUpload = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    uploadMutation.mutate(formData);
+  };
+
+  const nonAdminUsers = usersList?.filter((u: any) => !u.isAdmin) || [];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex justify-between items-center flex-wrap gap-4">
+        <div>
+          <h3 className="text-lg font-semibold">Salary Revision Management</h3>
+          <p className="text-sm text-muted-foreground">Upload and manage salary revision documents</p>
+        </div>
+
+        <Dialog open={isUploadOpen} onOpenChange={setIsUploadOpen}>
+          <DialogTrigger asChild>
+            <Button className="gap-2" data-testid="button-upload-revision">
+              <Upload className="w-4 h-4" />
+              Upload Revision
+            </Button>
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Upload Salary Revision</DialogTitle>
+            </DialogHeader>
+            <form onSubmit={handleUpload} className="space-y-4 mt-4">
+              <div className="space-y-2">
+                <Label>Employee</Label>
+                <select
+                  name="userId"
+                  required
+                  className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-testid="select-revision-user"
+                >
+                  <option value="">Select employee...</option>
+                  {nonAdminUsers.map((u: any) => (
+                    <option key={u.id} value={u.id}>
+                      {u.firstName} {u.lastName} ({u.employeeId || u.username})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-2">
+                <Label>Title</Label>
+                <Input name="title" required placeholder="Annual Revision 2026" data-testid="input-revision-title" />
+              </div>
+              <div className="space-y-2">
+                <Label>Effective Date</Label>
+                <Input name="effectiveDate" type="date" required data-testid="input-revision-date" />
+              </div>
+              <div className="space-y-2">
+                <Label>File (PDF, image, etc.)</Label>
+                <Input name="file" type="file" required data-testid="input-revision-file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" />
+              </div>
+              <div className="flex justify-end gap-2 pt-4">
+                <Button type="button" variant="ghost" onClick={() => setIsUploadOpen(false)}>Cancel</Button>
+                <Button type="submit" disabled={uploadMutation.isPending} data-testid="button-submit-revision">
+                  {uploadMutation.isPending ? "Uploading..." : "Upload"}
+                </Button>
+              </div>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <Card className="overflow-hidden">
+        {isLoading ? (
+          <div className="p-8 text-center text-muted-foreground">Loading...</div>
+        ) : !allRevisions || allRevisions.length === 0 ? (
+          <div className="p-8 text-center text-muted-foreground">No salary revisions uploaded yet.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="table-admin-revisions">
+              <thead className="bg-muted/50 border-b">
+                <tr>
+                  <th className="px-6 py-4 text-left font-medium text-muted-foreground">Employee</th>
+                  <th className="px-6 py-4 text-left font-medium text-muted-foreground">Title</th>
+                  <th className="px-6 py-4 text-left font-medium text-muted-foreground">Effective Date</th>
+                  <th className="px-6 py-4 text-left font-medium text-muted-foreground">File</th>
+                  <th className="px-6 py-4 text-right font-medium text-muted-foreground">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {allRevisions.map((r: any) => (
+                  <tr key={r.id} className="hover:bg-muted/30 transition-colors">
+                    <td className="px-6 py-4 font-medium">
+                      {r.user ? `${r.user.firstName} ${r.user.lastName}` : "-"}
+                    </td>
+                    <td className="px-6 py-4">{r.title}</td>
+                    <td className="px-6 py-4 text-muted-foreground">
+                      {format(new Date(r.effectiveDate), 'PPP')}
+                    </td>
+                    <td className="px-6 py-4 text-muted-foreground text-xs">{r.fileName}</td>
+                    <td className="px-6 py-4 text-right">
+                      <Button variant="destructive" className="h-8 w-8 p-0 rounded-full" onClick={() => deleteMutation.mutate(r.id)}>
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </div>
   );
 }
 

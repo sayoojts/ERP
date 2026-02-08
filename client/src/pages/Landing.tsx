@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { Button, Card, Input, Label } from "@/components/ui/custom-ui";
-import { Calendar, LogIn, AlertCircle } from "lucide-react";
+import { Building2, LogIn, AlertCircle } from "lucide-react";
 import Dashboard from "./Dashboard";
 
 export default function Landing() {
@@ -31,7 +31,6 @@ export default function Landing() {
 
   return (
     <div className="min-h-screen flex bg-background">
-      {/* Left Panel - Branding */}
       <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-blue-700 to-violet-700" />
         <div className="absolute top-[-10%] right-[-5%] w-96 h-96 bg-white/10 rounded-full blur-3xl" />
@@ -39,36 +38,34 @@ export default function Landing() {
 
         <div className="relative z-10 flex flex-col justify-between p-12 text-white w-full">
           <div className="flex items-center gap-3">
-            <div className="bg-white/20 p-2.5 rounded-lg backdrop-blur-sm">
-              <Calendar className="w-6 h-6" />
+            <div className="bg-white/20 p-2.5 rounded-md backdrop-blur-sm">
+              <Building2 className="w-6 h-6" />
             </div>
-            <span className="text-2xl font-bold tracking-tight">WorkFlow</span>
+            <span className="text-2xl font-bold tracking-tight">Stepwise ERP</span>
           </div>
 
           <div className="space-y-6 max-w-md">
             <h1 className="text-4xl font-bold leading-tight">
-              Employee Attendance Management
+              Employee Management System
             </h1>
             <p className="text-lg text-blue-100 leading-relaxed">
-              Track leaves, manage balances, and streamline your team's time-off requests in one place.
+              Manage attendance, payslips, salary revisions, and more - all in one place.
             </p>
           </div>
 
           <p className="text-sm text-blue-200">
-            Employee Attendance Tracker
+            Stepwise ERP - Employee Management
           </p>
         </div>
       </div>
 
-      {/* Right Panel - Login Form */}
       <div className="flex-1 flex items-center justify-center p-8">
         <div className="w-full max-w-sm space-y-8">
-          {/* Mobile logo */}
           <div className="lg:hidden flex items-center justify-center gap-3 mb-4">
-            <div className="bg-primary/10 p-2.5 rounded-lg">
-              <Calendar className="w-6 h-6 text-primary" />
+            <div className="bg-primary/10 p-2.5 rounded-md">
+              <Building2 className="w-6 h-6 text-primary" />
             </div>
-            <span className="text-2xl font-bold tracking-tight">WorkFlow</span>
+            <span className="text-2xl font-bold tracking-tight">Stepwise ERP</span>
           </div>
 
           <div className="text-center lg:text-left">
@@ -107,7 +104,7 @@ export default function Landing() {
               </div>
 
               {loginError && (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 text-destructive text-sm" data-testid="text-login-error">
+                <div className="flex items-center gap-2 p-3 rounded-md bg-destructive/10 text-destructive text-sm" data-testid="text-login-error">
                   <AlertCircle className="w-4 h-4 flex-shrink-0" />
                   <span>{loginError.message}</span>
                 </div>
