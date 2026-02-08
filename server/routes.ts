@@ -1,22 +1,79 @@
 import type { Express } from "express";
-import { createServer, type Server } from "http";
+import type { Server } from "http";
 import { storage } from "./storage";
-import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { setupSession, isAuthenticated, hashPassword, comparePasswords } from "./auth";
 import { api } from "@shared/routes";
 import { z } from "zod";
+
+async function seedAdmin() {
+  const existing = await storage.getUserByUsername("admin");
+  if (!existing) {
+    const hashedPassword = await hashPassword("Welcome@001");
+    await storage.createUser({
+      username: "admin",
+      password: hashedPassword,
+      firstName: "Admin",
+      lastName: "User",
+      isAdmin: true,
+    });
+    console.log("Default admin user created (admin / Welcome@001)");
+  }
+}
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // Setup Auth First
-  await setupAuth(app);
-  registerAuthRoutes(app);
+  setupSession(app);
+
+  await seedAdmin();
+
+  // === AUTH ROUTES ===
+
+  app.post(api.auth.login.path, async (req, res) => {
+    try {
+      const { username, password } = api.auth.login.input.parse(req.body);
+      const user = await storage.getUserByUsername(username);
+
+      if (!user) {
+        return res.status(401).json({ message: "Invalid username or password" });
+      }
+
+      const isValid = await comparePasswords(password, user.password);
+      if (!isValid) {
+        return res.status(401).json({ message: "Invalid username or password" });
+      }
+
+      req.session.userId = user.id;
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message });
+      }
+      res.status(500).json({ message: "Login failed" });
+    }
+  });
+
+  app.post(api.auth.logout.path, (req, res) => {
+    req.session.destroy((err) => {
+      if (err) return res.status(500).json({ message: "Logout failed" });
+      res.clearCookie("connect.sid");
+      res.json({ message: "Logged out" });
+    });
+  });
+
+  app.get(api.auth.user.path, isAuthenticated, async (req, res) => {
+    const user = await storage.getUser(req.session.userId!);
+    if (!user) return res.status(401).json({ message: "User not found" });
+    const { password: _, ...safeUser } = user;
+    res.json(safeUser);
+  });
 
   // Middleware to check for Admin
   const isAdmin = async (req: any, res: any, next: any) => {
-    if (!req.isAuthenticated()) return res.sendStatus(401);
-    const user = await storage.getUser(req.user.claims.sub);
+    if (!req.session?.userId) return res.sendStatus(401);
+    const user = await storage.getUser(req.session.userId);
     if (user?.isAdmin) {
       next();
     } else {
@@ -24,27 +81,53 @@ export async function registerRoutes(
     }
   };
 
-  // === USERS API ===
-  
-  // List Users (Admin only)
+  // === USERS API (Admin only) ===
+
   app.get(api.users.list.path, isAdmin, async (req, res) => {
-    const users = await storage.getUsers();
-    res.json(users);
+    const allUsers = await storage.getUsers();
+    const safeUsers = allUsers.map(({ password: _, ...u }) => u);
+    res.json(safeUsers);
   });
 
-  // Update User (Admin only)
+  app.post(api.users.create.path, isAdmin, async (req, res) => {
+    try {
+      const input = api.users.create.input.parse(req.body);
+      const existing = await storage.getUserByUsername(input.username);
+      if (existing) {
+        return res.status(400).json({ message: "Username already exists" });
+      }
+
+      const hashedPassword = await hashPassword(input.password);
+      const user = await storage.createUser({
+        username: input.username,
+        password: hashedPassword,
+        firstName: input.firstName,
+        lastName: input.lastName,
+        email: input.email || undefined,
+      });
+
+      const { password: _, ...safeUser } = user;
+      res.status(201).json(safeUser);
+    } catch (err) {
+      if (err instanceof z.ZodError) {
+        return res.status(400).json({ message: err.errors[0].message, field: err.errors[0].path.join('.') });
+      }
+      res.status(400).json({ message: "Failed to create employee" });
+    }
+  });
+
   app.patch(api.users.update.path, isAdmin, async (req, res) => {
     const id = req.params.id;
     try {
       const input = api.users.update.input.parse(req.body);
       const user = await storage.updateUser(id, input);
-      res.json(user);
+      const { password: _, ...safeUser } = user;
+      res.json(safeUser);
     } catch (err) {
       res.status(400).json({ message: "Invalid update data" });
     }
   });
 
-  // Delete User (Admin only)
   app.delete(api.users.delete.path, isAdmin, async (req, res) => {
     const id = req.params.id;
     await storage.deleteUser(id);
@@ -53,29 +136,24 @@ export async function registerRoutes(
 
   // === LEAVES API ===
 
-  // List Leaves (Admin sees all, User sees own)
   app.get(api.leaves.list.path, isAuthenticated, async (req, res) => {
-    const user = await storage.getUser((req.user as any).claims.sub);
-    
+    const user = await storage.getUser(req.session.userId!);
+
     if (user?.isAdmin) {
-      // Admin can filter by userId if provided, or see all
       const targetUserId = req.query.userId as string | undefined;
-      const leaves = await storage.getLeaves(targetUserId);
-      res.json(leaves);
+      const allLeaves = await storage.getLeaves(targetUserId);
+      res.json(allLeaves);
     } else {
-      // Regular user sees only their own
-      const leaves = await storage.getLeaves(user?.id);
-      res.json(leaves);
+      const userLeaves = await storage.getLeaves(user?.id);
+      res.json(userLeaves);
     }
   });
 
-  // Create Leave (Any authenticated user)
   app.post(api.leaves.create.path, isAuthenticated, async (req, res) => {
     try {
-      // Force userId to be the current user
       const input = api.leaves.create.input.parse({
         ...req.body,
-        userId: (req.user as any).claims.sub
+        userId: req.session.userId
       });
 
       const leave = await storage.createLeave(input);
@@ -89,21 +167,17 @@ export async function registerRoutes(
     }
   });
 
-  // Delete Leave (Cancel)
   app.delete(api.leaves.delete.path, isAuthenticated, async (req, res) => {
-    // Only Admin or the owner can delete
     const leaveId = parseInt(req.params.id);
-    // TODO: Ideally check ownership. For now, assuming UI handles it or Admin deletes.
-    // Let's check ownership
-    const leaves = await storage.getLeaves(); 
-    const leave = leaves.find(l => l.id === leaveId);
-    
+    const allLeaves = await storage.getLeaves();
+    const leave = allLeaves.find(l => l.id === leaveId);
+
     if (!leave) return res.status(404).json({ message: "Leave not found" });
-    
-    const currentUser = (req.user as any).claims.sub;
-    const user = await storage.getUser(currentUser);
-    
-    if (user?.isAdmin || leave.userId === currentUser) {
+
+    const currentUserId = req.session.userId!;
+    const user = await storage.getUser(currentUserId);
+
+    if (user?.isAdmin || leave.userId === currentUserId) {
       await storage.deleteLeave(leaveId);
       res.status(204).send();
     } else {
@@ -112,7 +186,7 @@ export async function registerRoutes(
   });
 
   // === SETTINGS API ===
-  
+
   app.get(api.settings.get.path, isAuthenticated, async (req, res) => {
     const settings = await storage.getSettings();
     res.json(settings);
@@ -128,7 +202,7 @@ export async function registerRoutes(
     }
   });
 
-  // === ACCRUAL MANUAL TRIGGER (Admin Only) ===
+  // === ACCRUAL TRIGGERS (Admin Only) ===
   app.post("/api/admin/run-accrual", isAdmin, async (req, res) => {
     await storage.processMonthlyAccrual();
     res.json({ message: "Accrual processed" });

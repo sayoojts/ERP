@@ -1,10 +1,13 @@
+import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@/components/ui/custom-ui";
-import { ArrowRight, CheckCircle2, Shield, Calendar, Clock } from "lucide-react";
+import { Button, Card, Input, Label } from "@/components/ui/custom-ui";
+import { Calendar, LogIn, AlertCircle } from "lucide-react";
 import Dashboard from "./Dashboard";
 
 export default function Landing() {
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const { isAuthenticated, isLoading, user, login, loginError, isLoggingIn } = useAuth();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
 
   if (isLoading) {
     return (
@@ -14,127 +17,124 @@ export default function Landing() {
     );
   }
 
-  // If authenticated, show the Dashboard instead of landing page
   if (isAuthenticated && user) {
     return <Dashboard />;
   }
 
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await login({ username, password });
+    } catch {
+    }
+  };
+
   return (
-    <div className="min-h-screen flex flex-col bg-background font-sans overflow-hidden">
-      {/* Navbar */}
-      <nav className="border-b border-border/40 bg-background/80 backdrop-blur-md sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="bg-primary/10 p-2 rounded-lg">
-              <Calendar className="w-5 h-5 text-primary" />
-            </div>
-            <span className="text-xl font-bold font-display tracking-tight text-foreground">
-              WorkFlow
-            </span>
-          </div>
-          <div className="flex items-center gap-4">
-            <Button 
-              variant="outline" 
-              onClick={() => window.location.href = "/api/login"}
-            >
-              Sign In
-            </Button>
-            <Button 
-              onClick={() => window.location.href = "/api/login"}
-              className="hidden sm:inline-flex"
-            >
-              Get Started <ArrowRight className="ml-2 w-4 h-4" />
-            </Button>
-          </div>
-        </div>
-      </nav>
+    <div className="min-h-screen flex bg-background">
+      {/* Left Panel - Branding */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-600 via-blue-700 to-violet-700" />
+        <div className="absolute top-[-10%] right-[-5%] w-96 h-96 bg-white/10 rounded-full blur-3xl" />
+        <div className="absolute bottom-[-10%] left-[-5%] w-96 h-96 bg-violet-500/20 rounded-full blur-3xl" />
 
-      {/* Hero Section */}
-      <main className="flex-grow">
-        <div className="relative pt-16 pb-32 flex content-center items-center justify-center min-h-[calc(100vh-4rem)]">
-          <div className="absolute top-0 w-full h-full bg-center bg-cover" 
-               style={{
-                 backgroundImage: 'radial-gradient(circle at 50% 0%, rgba(59, 130, 246, 0.1) 0%, rgba(0, 0, 0, 0) 50%)'
-               }}
-          >
-            <div className="absolute top-[-10%] right-[-5%] w-96 h-96 bg-purple-500/10 rounded-full blur-3xl" />
-            <div className="absolute bottom-[-10%] left-[-5%] w-96 h-96 bg-blue-500/10 rounded-full blur-3xl" />
+        <div className="relative z-10 flex flex-col justify-between p-12 text-white w-full">
+          <div className="flex items-center gap-3">
+            <div className="bg-white/20 p-2.5 rounded-lg backdrop-blur-sm">
+              <Calendar className="w-6 h-6" />
+            </div>
+            <span className="text-2xl font-bold tracking-tight">WorkFlow</span>
           </div>
-          
-          <div className="container relative mx-auto">
-            <div className="items-center flex flex-wrap">
-              <div className="w-full lg:w-6/12 px-4 ml-auto mr-auto text-center">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary text-secondary-foreground text-xs font-medium mb-6 border border-secondary-foreground/10 animate-fade-in">
-                  <span className="relative flex h-2 w-2">
-                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                    <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
-                  </span>
-                  New Attendance System Live
-                </div>
-                
-                <h1 className="text-5xl md:text-6xl font-display font-bold leading-tight mb-6 animate-enter">
-                  Time tracking <br/>
-                  <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-violet-600">
-                    reimagined.
-                  </span>
-                </h1>
-                
-                <p className="mt-4 text-lg text-muted-foreground mb-10 max-w-xl mx-auto animate-enter" style={{ animationDelay: "100ms" }}>
-                  Manage leaves, track attendance, and streamline your workforce operations with an elegant, intelligent platform designed for modern teams.
-                </p>
-                
-                <div className="flex flex-col sm:flex-row justify-center gap-4 animate-enter" style={{ animationDelay: "200ms" }}>
-                  <Button 
-                    className="h-12 px-8 text-lg shadow-xl shadow-primary/20 hover:translate-y-[-2px] transition-transform"
-                    onClick={() => window.location.href = "/api/login"}
-                  >
-                    Employee Login
-                  </Button>
-                  <Button 
-                    variant="outline" 
-                    className="h-12 px-8 text-lg"
-                    onClick={() => window.location.href = "/api/login"}
-                  >
-                    Admin Access
-                  </Button>
-                </div>
+
+          <div className="space-y-6 max-w-md">
+            <h1 className="text-4xl font-bold leading-tight">
+              Employee Attendance Management
+            </h1>
+            <p className="text-lg text-blue-100 leading-relaxed">
+              Track leaves, manage balances, and streamline your team's time-off requests in one place.
+            </p>
+          </div>
+
+          <p className="text-sm text-blue-200">
+            Employee Attendance Tracker
+          </p>
+        </div>
+      </div>
+
+      {/* Right Panel - Login Form */}
+      <div className="flex-1 flex items-center justify-center p-8">
+        <div className="w-full max-w-sm space-y-8">
+          {/* Mobile logo */}
+          <div className="lg:hidden flex items-center justify-center gap-3 mb-4">
+            <div className="bg-primary/10 p-2.5 rounded-lg">
+              <Calendar className="w-6 h-6 text-primary" />
+            </div>
+            <span className="text-2xl font-bold tracking-tight">WorkFlow</span>
+          </div>
+
+          <div className="text-center lg:text-left">
+            <h2 className="text-2xl font-bold text-foreground">Welcome back</h2>
+            <p className="text-muted-foreground mt-1">Sign in to your account</p>
+          </div>
+
+          <Card className="p-6">
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="username">Username</Label>
+                <Input
+                  id="username"
+                  data-testid="input-username"
+                  type="text"
+                  placeholder="Enter username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  autoComplete="username"
+                />
               </div>
-            </div>
 
-            {/* Feature Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mt-24 px-4">
-              {[
-                {
-                  icon: <Shield className="w-6 h-6 text-blue-500" />,
-                  title: "Secure & Reliable",
-                  desc: "Enterprise-grade security ensuring your data remains safe and accessible only to you."
-                },
-                {
-                  icon: <Clock className="w-6 h-6 text-violet-500" />,
-                  title: "Smart Tracking",
-                  desc: "Automated leave accruals and real-time balance updates for seamless management."
-                },
-                {
-                  icon: <CheckCircle2 className="w-6 h-6 text-green-500" />,
-                  title: "Easy Approval",
-                  desc: "Streamlined workflow for leave requests and approvals, saving hours of admin time."
-                }
-              ].map((feature, i) => (
-                <div 
-                  key={i} 
-                  className="p-6 rounded-2xl bg-white/50 border border-white/20 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1 backdrop-blur-sm"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-background shadow-sm flex items-center justify-center mb-4">
-                    {feature.icon}
-                  </div>
-                  <h3 className="text-xl font-semibold mb-2">{feature.title}</h3>
-                  <p className="text-muted-foreground">{feature.desc}</p>
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  data-testid="input-password"
+                  type="password"
+                  placeholder="Enter password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                />
+              </div>
+
+              {loginError && (
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 text-destructive text-sm" data-testid="text-login-error">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                  <span>{loginError.message}</span>
                 </div>
-              ))}
-            </div>
-          </div>
+              )}
+
+              <Button
+                type="submit"
+                disabled={isLoggingIn}
+                className="w-full"
+                data-testid="button-login"
+              >
+                {isLoggingIn ? (
+                  "Signing in..."
+                ) : (
+                  <>
+                    <LogIn className="w-4 h-4 mr-2" /> Sign In
+                  </>
+                )}
+              </Button>
+            </form>
+          </Card>
+
+          <p className="text-xs text-center text-muted-foreground">
+            Contact your administrator for account access
+          </p>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertLeaveSchema, insertSystemSettingsSchema, leaves, users, systemSettings } from './schema';
+import { insertLeaveSchema, insertSystemSettingsSchema, loginSchema, createEmployeeSchema, leaves, users, systemSettings } from './schema';
 
 export const errorSchemas = {
   validation: z.object({
@@ -18,12 +18,48 @@ export const errorSchemas = {
 };
 
 export const api = {
+  auth: {
+    login: {
+      method: 'POST' as const,
+      path: '/api/auth/login' as const,
+      input: loginSchema,
+      responses: {
+        200: z.custom<typeof users.$inferSelect>(),
+        401: errorSchemas.unauthorized,
+      },
+    },
+    logout: {
+      method: 'POST' as const,
+      path: '/api/auth/logout' as const,
+      responses: {
+        200: z.object({ message: z.string() }),
+      },
+    },
+    user: {
+      method: 'GET' as const,
+      path: '/api/auth/user' as const,
+      responses: {
+        200: z.custom<typeof users.$inferSelect>(),
+        401: errorSchemas.unauthorized,
+      },
+    },
+  },
   users: {
     list: {
       method: 'GET' as const,
       path: '/api/users' as const,
       responses: {
         200: z.array(z.custom<typeof users.$inferSelect>()),
+        403: errorSchemas.unauthorized,
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/users' as const,
+      input: createEmployeeSchema,
+      responses: {
+        201: z.custom<typeof users.$inferSelect>(),
+        400: errorSchemas.validation,
         403: errorSchemas.unauthorized,
       },
     },
@@ -34,6 +70,9 @@ export const api = {
         isAdmin: z.boolean().optional(),
         paidLeaveBalance: z.number().int().optional(),
         floatingLeaveBalance: z.number().int().optional(),
+        firstName: z.string().optional(),
+        lastName: z.string().optional(),
+        email: z.string().optional(),
       }),
       responses: {
         200: z.custom<typeof users.$inferSelect>(),
@@ -54,7 +93,7 @@ export const api = {
   leaves: {
     list: {
       method: 'GET' as const,
-      path: '/api/leaves' as const, // ?userId=... (admin only can filter, employees see own)
+      path: '/api/leaves' as const,
       input: z.object({
         userId: z.string().optional(),
       }).optional(),
