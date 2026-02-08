@@ -6,9 +6,9 @@ import {
   Input, Label
 } from "@/components/ui/custom-ui";
 import {
-  Plus, Trash2, AlertCircle, ArrowLeft, Receipt, Edit2, Settings, Pencil, Download
+  Plus, Trash2, AlertCircle, ArrowLeft, Receipt, Edit2, Settings, Pencil, Download, Send, FileText, Mail
 } from "lucide-react";
-import { format } from "date-fns";
+import { format, differenceInDays, isPast, isToday } from "date-fns";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import jsPDF from "jspdf";
@@ -221,7 +221,7 @@ function formatAmount(num: number): string {
   return num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-async function generateInvoicePDF(invoiceId: number, headerSettings: any, currencyList: typeof currencies) {
+async function generateInvoicePDF(invoiceId: number, headerSettings: any, currencyList: typeof currencies, returnBase64: boolean = false): Promise<{ base64: string | null; invoiceNumber: string }> {
   const res = await fetch(`/api/invoices/${invoiceId}`, { credentials: "include" });
   if (!res.ok) throw new Error("Failed to fetch invoice");
   const invoice = await res.json();
@@ -302,11 +302,6 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
     doc.text(invoice.orderNumber, margin + 55, y + 21);
   }
 
-  doc.setFont("helvetica", "bold");
-  doc.text("Status", margin + 105, y + 21);
-  doc.setFont("helvetica", "normal");
-  doc.text(invoice.status, margin + 155, y + 21);
-
   y += 38;
 
   doc.setFontSize(10);
@@ -332,15 +327,19 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
 
   y += 6;
 
-  const sym = currencyList.find(c => c.code === invoice.currency)?.symbol || invoice.currency;
+  const pdfSymbolMap: Record<string, string> = {
+    INR: "Rs.", USD: "$", EUR: "EUR ", GBP: "GBP ", AED: "AED ",
+    SGD: "S$", AUD: "A$", CAD: "C$", JPY: "JPY ", CNY: "CNY ",
+  };
+  const sym = pdfSymbolMap[invoice.currency] || (invoice.currency + " ");
   const items = invoice.items || [];
   const tableBody = items.map((item: any, idx: number) => [
     (idx + 1).toString(),
     item.description,
     item.hsnSac || "-",
     item.quantity.toString(),
-    sym + formatAmount(item.rate),
-    sym + formatAmount(item.amount || item.quantity * item.rate),
+    sym + formatAmount(Number(item.rate)),
+    sym + formatAmount(Number(item.amount) || Number(item.quantity) * Number(item.rate)),
   ]);
 
   autoTable(doc, {
@@ -471,20 +470,30 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   const footerY = doc.internal.pageSize.getHeight() - 10;
   doc.text("This is a computer-generated invoice.", pageWidth / 2, footerY, { align: "center" });
 
+  if (returnBase64) {
+    return { base64: doc.output("datauristring").split(",")[1], invoiceNumber: invoice.invoiceNumber };
+  }
   doc.save(`${invoice.invoiceNumber}.pdf`);
+  return { base64: null, invoiceNumber: invoice.invoiceNumber };
 }
 
 export default function InvoicesPage() {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const [view, setView] = useState<"list" | "create" | "edit">("list");
+  const [view, setView] = useState<"list" | "create" | "edit" | "send">("list");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<InvoiceForm>({ ...defaultForm });
   const [showHeaderSettings, setShowHeaderSettings] = useState(false);
   const [headerForm, setHeaderForm] = useState<InvoiceHeaderSettings>({ ...defaultHeaderSettings });
   const [notesEditable, setNotesEditable] = useState(false);
   const [termsEditable, setTermsEditable] = useState(false);
+  const [sendInvoiceId, setSendInvoiceId] = useState<number | null>(null);
+  const [emailForm, setEmailForm] = useState({ from: "", to: "", subject: "", body: "" });
+  const [attachPdf, setAttachPdf] = useState(true);
+  const [pdfBase64, setPdfBase64] = useState<string | null>(null);
+  const [sendInvoiceNumber, setSendInvoiceNumber] = useState("");
+  const [isSending, setIsSending] = useState(false);
 
   const { data: invoicesList, isLoading } = useQuery<any[]>({
     queryKey: ["/api/invoices"],
@@ -513,19 +522,27 @@ export default function InvoicesPage() {
     },
   });
 
+  const [pendingSaveAndSend, setPendingSaveAndSend] = useState(false);
+
   const createMutation = useMutation({
     mutationFn: async (data: InvoiceForm) => {
       const res = await apiRequest("POST", "/api/invoices", data);
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: async (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
       queryClient.invalidateQueries({ queryKey: ["/api/invoices/last-notes-terms"] });
-      setView("list");
-      setForm({ ...defaultForm });
-      toast({ title: "Invoice created successfully" });
+      if (pendingSaveAndSend && data?.id) {
+        await navigateToSendView(data.id);
+        setPendingSaveAndSend(false);
+      } else {
+        setView("list");
+        setForm({ ...defaultForm });
+        toast({ title: "Invoice created successfully" });
+      }
     },
     onError: (error: Error) => {
+      setPendingSaveAndSend(false);
       toast({ title: "Failed to create invoice", description: error.message, variant: "destructive" });
     },
   });
@@ -533,17 +550,24 @@ export default function InvoicesPage() {
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: InvoiceForm }) => {
       const res = await apiRequest("PATCH", `/api/invoices/${id}`, data);
-      return res.json();
+      return { ...(await res.json()), id };
     },
-    onSuccess: () => {
+    onSuccess: async (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
       queryClient.invalidateQueries({ queryKey: ["/api/invoices/last-notes-terms"] });
-      setView("list");
-      setEditingId(null);
-      setForm({ ...defaultForm });
-      toast({ title: "Invoice updated successfully" });
+      if (pendingSaveAndSend && data?.id) {
+        await navigateToSendView(data.id);
+        setPendingSaveAndSend(false);
+        setEditingId(null);
+      } else {
+        setView("list");
+        setEditingId(null);
+        setForm({ ...defaultForm });
+        toast({ title: "Invoice updated successfully" });
+      }
     },
     onError: (error: Error) => {
+      setPendingSaveAndSend(false);
       toast({ title: "Failed to update invoice", description: error.message, variant: "destructive" });
     },
   });
@@ -688,7 +712,196 @@ export default function InvoicesPage() {
     }
   };
 
+  const navigateToSendView = async (invoiceId: number) => {
+    try {
+      const invRes = await fetch(`/api/invoices/${invoiceId}`, { credentials: "include" });
+      if (!invRes.ok) throw new Error("Failed to fetch invoice");
+      const invoice = await invRes.json();
+
+      const result = await generateInvoicePDF(invoiceId, headerSettings, currencies, true);
+
+      const companyName = headerSettings?.companyName || "Your Company";
+      const fromEmail = headerSettings?.email || "";
+      const sym = currencies.find(c => c.code === invoice.currency)?.symbol || invoice.currency;
+
+      setSendInvoiceId(invoiceId);
+      setSendInvoiceNumber(invoice.invoiceNumber);
+      setPdfBase64(result.base64);
+      setEmailForm({
+        from: fromEmail,
+        to: invoice.customerEmail || "",
+        subject: `Invoice - ${invoice.invoiceNumber} from ${companyName}`,
+        body: `<div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+<div style="background: #2962FF; color: white; padding: 14px 20px; text-align: center; font-size: 16px; font-weight: bold;">Invoice #${invoice.invoiceNumber}</div>
+<div style="padding: 20px;">
+<p>Dear ${invoice.customerName},</p>
+<p>Thank you for your business. Your invoice can be viewed, printed and downloaded as PDF from the link below. You can also choose to pay it online.</p>
+<div style="background: #fffde7; border: 1px solid #fdd835; padding: 20px; text-align: center; margin: 20px 0; border-radius: 4px;">
+<p style="font-weight: bold; margin: 0 0 8px 0;">INVOICE AMOUNT</p>
+<p style="font-size: 24px; color: #d32f2f; font-weight: bold; margin: 0;">${sym}${Number(invoice.total).toFixed(2)}</p>
+</div>
+<table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+<tr><td style="padding: 8px; border-bottom: 1px solid #eee; font-weight: bold;">Invoice No.</td><td style="padding: 8px; border-bottom: 1px solid #eee;">${invoice.invoiceNumber}</td></tr>
+<tr><td style="padding: 8px; border-bottom: 1px solid #eee; font-weight: bold;">Invoice Date</td><td style="padding: 8px; border-bottom: 1px solid #eee;">${format(new Date(invoice.date), "dd/MM/yyyy")}</td></tr>
+<tr><td style="padding: 8px; border-bottom: 1px solid #eee; font-weight: bold;">Due Date</td><td style="padding: 8px; border-bottom: 1px solid #eee;">${format(new Date(invoice.dueDate), "dd/MM/yyyy")}</td></tr>
+</table>
+</div>
+</div>`,
+      });
+      setAttachPdf(true);
+      setView("send");
+      setForm({ ...defaultForm });
+    } catch (err) {
+      toast({ title: "Failed to prepare email", variant: "destructive" });
+    }
+  };
+
+  const handleSaveAndSend = () => {
+    const validItems = form.items.filter(i => i.description.trim() !== "");
+    if (validItems.length === 0) {
+      toast({ title: "At least one line item is required", variant: "destructive" });
+      return;
+    }
+    setPendingSaveAndSend(true);
+    const payload = { ...form, items: validItems };
+    if (view === "edit" && editingId) {
+      updateMutation.mutate({ id: editingId, data: payload });
+    } else {
+      createMutation.mutate(payload);
+    }
+  };
+
+  const handleSendEmail = async () => {
+    if (!sendInvoiceId) return;
+    if (!emailForm.to) {
+      toast({ title: "Please enter a recipient email address", variant: "destructive" });
+      return;
+    }
+    setIsSending(true);
+    try {
+      const res = await apiRequest("POST", `/api/invoices/${sendInvoiceId}/send-email`, {
+        to: emailForm.to,
+        subject: emailForm.subject,
+        body: emailForm.body,
+        pdfBase64: attachPdf ? pdfBase64 : null,
+      });
+      const result = await res.json();
+      queryClient.invalidateQueries({ queryKey: ["/api/invoices"] });
+      toast({ title: "Invoice email sent successfully" });
+      setView("list");
+    } catch (err: any) {
+      toast({ title: "Failed to send email", description: err.message, variant: "destructive" });
+    } finally {
+      setIsSending(false);
+    }
+  };
+
   if (!user?.isAdmin) return null;
+
+  if (view === "send") {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => { setView("list"); setSendInvoiceId(null); }}
+            data-testid="button-back-from-send"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <div>
+            <h2 className="text-2xl font-bold" data-testid="text-send-invoice-title">
+              Email To {sendInvoiceNumber}
+            </h2>
+          </div>
+        </div>
+
+        <Card className="p-6 space-y-4">
+          <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              <Label className="w-16 text-muted-foreground text-sm">From</Label>
+              <Input
+                type="email"
+                value={emailForm.from}
+                onChange={e => setEmailForm({ ...emailForm, from: e.target.value })}
+                placeholder="sender@company.com"
+                className="flex-1"
+                data-testid="input-email-from"
+                disabled
+              />
+            </div>
+            <div className="flex items-center gap-4">
+              <Label className="w-16 text-muted-foreground text-sm">To</Label>
+              <Input
+                type="email"
+                value={emailForm.to}
+                onChange={e => setEmailForm({ ...emailForm, to: e.target.value })}
+                placeholder="recipient@example.com"
+                className="flex-1"
+                data-testid="input-email-to"
+              />
+            </div>
+            <div className="flex items-center gap-4">
+              <Label className="w-16 text-muted-foreground text-sm">Subject</Label>
+              <Input
+                value={emailForm.subject}
+                onChange={e => setEmailForm({ ...emailForm, subject: e.target.value })}
+                className="flex-1"
+                data-testid="input-email-subject"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div
+              className="min-h-[280px] rounded-md border border-input bg-background p-4 text-sm overflow-auto"
+              dangerouslySetInnerHTML={{ __html: emailForm.body }}
+              data-testid="text-email-body-preview"
+            />
+          </div>
+        </Card>
+
+        <Card className="p-4">
+          <label className="flex items-center gap-3 cursor-pointer" data-testid="label-attach-pdf">
+            <input
+              type="checkbox"
+              checked={attachPdf}
+              onChange={e => setAttachPdf(e.target.checked)}
+              className="w-4 h-4 rounded border-input"
+              data-testid="checkbox-attach-pdf"
+            />
+            <span className="text-sm font-medium">Attach Invoice PDF</span>
+            {attachPdf && (
+              <span className="flex items-center gap-2 ml-auto text-sm text-muted-foreground">
+                <FileText className="w-4 h-4 text-red-500" />
+                {sendInvoiceNumber}
+              </span>
+            )}
+          </label>
+        </Card>
+
+        <div className="flex gap-3">
+          <Button
+            onClick={handleSendEmail}
+            disabled={isSending}
+            className="gap-2"
+            data-testid="button-send-email"
+          >
+            <Send className="w-4 h-4" />
+            {isSending ? "Sending..." : "Send"}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => { setView("list"); setSendInvoiceId(null); }}
+            data-testid="button-cancel-send"
+          >
+            Cancel
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (view === "create" || view === "edit") {
     return (
@@ -1027,17 +1240,31 @@ export default function InvoicesPage() {
               type="button"
               variant="ghost"
               onClick={() => { setView("list"); setEditingId(null); setForm({ ...defaultForm }); }}
+              data-testid="button-cancel-invoice"
             >
               Cancel
             </Button>
             <Button
               type="submit"
+              variant="outline"
               disabled={createMutation.isPending || updateMutation.isPending}
               data-testid="button-save-invoice"
             >
-              {(createMutation.isPending || updateMutation.isPending)
+              {(createMutation.isPending || updateMutation.isPending) && !pendingSaveAndSend
                 ? "Saving..."
                 : view === "edit" ? "Update Invoice" : "Save as Draft"}
+            </Button>
+            <Button
+              type="button"
+              disabled={createMutation.isPending || updateMutation.isPending}
+              onClick={handleSaveAndSend}
+              className="gap-2"
+              data-testid="button-save-and-send"
+            >
+              <Send className="w-4 h-4" />
+              {(createMutation.isPending || updateMutation.isPending) && pendingSaveAndSend
+                ? "Saving..."
+                : "Save and Send"}
             </Button>
           </div>
         </form>
@@ -1109,8 +1336,30 @@ export default function InvoicesPage() {
                       {inv.customerName}
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-medium ${statusColors[inv.status] || ""}`} data-testid={`badge-status-${inv.id}`}>
-                        {inv.status}
+                      <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-medium ${(() => {
+                        if (inv.status === "PAID") return statusColors.PAID;
+                        if (inv.status === "CANCELLED") return statusColors.CANCELLED;
+                        const dueDate = new Date(inv.dueDate);
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        dueDate.setHours(0, 0, 0, 0);
+                        const days = differenceInDays(dueDate, today);
+                        if (days < 0) return statusColors.OVERDUE;
+                        if (days <= 3) return "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300";
+                        return statusColors.SENT;
+                      })()}`} data-testid={`badge-status-${inv.id}`}>
+                        {(() => {
+                          if (inv.status === "PAID") return "Paid";
+                          if (inv.status === "CANCELLED") return "Cancelled";
+                          const dueDate = new Date(inv.dueDate);
+                          const today = new Date();
+                          today.setHours(0, 0, 0, 0);
+                          dueDate.setHours(0, 0, 0, 0);
+                          const days = differenceInDays(dueDate, today);
+                          if (days < 0) return `Overdue by ${Math.abs(days)} day${Math.abs(days) !== 1 ? 's' : ''}`;
+                          if (days === 0) return "Due today";
+                          return `Due in ${days} day${days !== 1 ? 's' : ''}`;
+                        })()}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-muted-foreground text-xs">

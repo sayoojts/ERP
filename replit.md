@@ -92,3 +92,11 @@ Employee management application with username/password authentication. Supports 
 - Configurable company header (company name, GSTIN, email, phone, address, bank details)
 - Notes and Terms & Conditions persist from the most recent invoice
 - Date format: dd/MM/yyyy
+- PDF download with jsPDF (uses Rs. for INR in PDF since jsPDF can't render ₹ Unicode)
+- Save and Send: saves invoice then navigates to email form with pre-filled subject/body/from
+- Email sending via Nodemailer (requires SMTP_HOST, SMTP_USER, SMTP_PASS, SMTP_PORT, SMTP_FROM env vars)
+- Invoice list status column shows "Due in X days" / "Due today" / "Overdue by X days" based on due date
+- Status not shown in PDF output
+
+## API Routes (Email)
+- `POST /api/invoices/:id/send-email` - Send invoice email with PDF attachment (admin)

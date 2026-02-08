@@ -5,6 +5,7 @@ import { setupSession, isAuthenticated, hashPassword, comparePasswords } from ".
 import { api } from "@shared/routes";
 import { z } from "zod";
 import multer from "multer";
+import nodemailer from "nodemailer";
 
 const upload = multer({ 
   storage: multer.memoryStorage(),
@@ -487,6 +488,62 @@ export async function registerRoutes(
       res.json(settings);
     } catch (err) {
       res.status(400).json({ message: "Failed to update invoice settings" });
+    }
+  });
+
+  // === SEND INVOICE EMAIL ===
+
+  app.post("/api/invoices/:id/send-email", isAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const invoice = await storage.getInvoice(id);
+      if (!invoice) return res.status(404).json({ message: "Invoice not found" });
+
+      const { to, subject, body, pdfBase64 } = req.body;
+      if (!to || !subject) {
+        return res.status(400).json({ message: "To and Subject are required" });
+      }
+
+      const smtpHost = process.env.SMTP_HOST;
+      const smtpPort = parseInt(process.env.SMTP_PORT || "587");
+      const smtpUser = process.env.SMTP_USER;
+      const smtpPass = process.env.SMTP_PASS;
+      const fromEmail = process.env.SMTP_FROM || smtpUser;
+
+      if (!smtpHost || !smtpUser || !smtpPass) {
+        return res.status(500).json({ message: "SMTP settings not configured. Please set SMTP_HOST, SMTP_USER, and SMTP_PASS environment variables." });
+      }
+
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: { user: smtpUser, pass: smtpPass },
+      });
+
+      const mailOptions: any = {
+        from: fromEmail,
+        to,
+        subject,
+        html: body,
+      };
+
+      if (pdfBase64) {
+        mailOptions.attachments = [{
+          filename: `${invoice.invoiceNumber}.pdf`,
+          content: Buffer.from(pdfBase64, "base64"),
+          contentType: "application/pdf",
+        }];
+      }
+
+      await transporter.sendMail(mailOptions);
+
+      await storage.updateInvoice(id, { status: "SENT" });
+
+      res.json({ message: "Email sent successfully" });
+    } catch (err: any) {
+      console.error("Email send error:", err);
+      res.status(500).json({ message: err.message || "Failed to send email" });
     }
   });
 
