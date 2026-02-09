@@ -76,6 +76,7 @@ export const api = {
         email: z.string().optional(),
         dateOfJoining: z.string().optional(),
         designation: z.string().optional(),
+        department: z.string().optional(),
         uan: z.string().optional(),
       }),
       responses: {

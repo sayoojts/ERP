@@ -26,6 +26,7 @@ export const users = pgTable("users", {
   floatingLeaveBalance: real("floating_leave_balance").default(0).notNull(),
   dateOfJoining: varchar("date_of_joining"),
   designation: varchar("designation"),
+  department: varchar("department"),
   uan: varchar("uan"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),

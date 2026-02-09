@@ -279,6 +279,7 @@ function EmployeesTab() {
                   floatingLeaveBalance: Number(formData.get("floating")),
                   dateOfJoining: (formData.get("dateOfJoining") as string) || undefined,
                   designation: (formData.get("designation") as string) || undefined,
+                  department: (formData.get("department") as string) || undefined,
                   uan: (formData.get("uan") as string) || undefined,
                 }, { onSuccess: () => setEditingUser(null) });
               }}
@@ -316,13 +317,19 @@ function EmployeesTab() {
                   <Input name="designation" defaultValue={editingUser.designation || ""} data-testid="input-edit-designation" placeholder="Software Engineer" />
                 </div>
                 <div className="space-y-2">
+                  <Label>Department</Label>
+                  <Input name="department" defaultValue={editingUser.department || ""} data-testid="input-edit-department" placeholder="Engineering" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
                   <Label>Date of Joining</Label>
                   <Input name="dateOfJoining" defaultValue={editingUser.dateOfJoining || ""} data-testid="input-edit-doj" placeholder="25-08-2025" />
                 </div>
-              </div>
-              <div className="space-y-2">
-                <Label>UAN</Label>
-                <Input name="uan" defaultValue={editingUser.uan || ""} data-testid="input-edit-uan" placeholder="102265145245" />
+                <div className="space-y-2">
+                  <Label>UAN</Label>
+                  <Input name="uan" defaultValue={editingUser.uan || ""} data-testid="input-edit-uan" placeholder="102265145245" />
+                </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">

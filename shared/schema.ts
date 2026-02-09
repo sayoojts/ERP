@@ -1,7 +1,7 @@
 import { pgTable, text, serial, real, timestamp, date, varchar, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
-import { users } from "./models/auth";
+import { users, type User } from "./models/auth";
 import { relations } from "drizzle-orm";
 
 export * from "./models/auth";
@@ -260,4 +260,4 @@ export type PayrollComponent = typeof payrollComponents.$inferSelect;
 export type PayrollRecord = typeof payrollRecords.$inferSelect;
 
 export type CreateLeaveRequest = InsertLeave;
-export type UpdateUserRequest = Partial<Pick<User, "isAdmin" | "paidLeaveBalance" | "floatingLeaveBalance" | "employeeId" | "firstName" | "lastName" | "email" | "dateOfJoining" | "designation" | "uan">>;
+export type UpdateUserRequest = Partial<Pick<User, "isAdmin" | "paidLeaveBalance" | "floatingLeaveBalance" | "employeeId" | "firstName" | "lastName" | "email" | "dateOfJoining" | "designation" | "department" | "uan">>;

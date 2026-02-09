@@ -268,25 +268,26 @@ export default function PayrollPage() {
     const lineColor: [number, number, number] = [200, 200, 200];
     const greenColor: [number, number, number] = [76, 175, 80];
     const lightGreenBg: [number, number, number] = [232, 245, 233];
+    const fs = 9;
 
     let y = margin;
 
-    doc.setTextColor(...darkColor);
-    doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.setTextColor(...darkColor);
     doc.text("STEPWISE IT CONSULTANCY LLP", margin, y + 8);
-    doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
+    doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("Unit 101, Oxford Towers 139, HAL Old Airport Rd, Kodihalli Bengaluru Karnataka", margin, y + 15);
     doc.text("560008 India", margin, y + 20);
 
-    doc.setFontSize(10);
     doc.setFont("helvetica", "normal");
+    doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("Payslip For the Month", pageWidth - margin, y + 8, { align: "right" });
-    doc.setFontSize(12);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
     doc.setTextColor(...darkColor);
     doc.text(`${monthNames[selectedMonth - 1]} ${selectedYear}`, pageWidth - margin, y + 16, { align: "right" });
 
@@ -300,14 +301,14 @@ export default function PayrollPage() {
     doc.roundedRect(margin, summaryBoxY, contentWidth, summaryBoxH, 2, 2, "S");
 
     y += 10;
-    doc.setTextColor(...darkColor);
-    doc.setFontSize(11);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
+    doc.setTextColor(...darkColor);
     doc.text("EMPLOYEE SUMMARY", margin + 6, y);
 
     y += 10;
-    doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
+    doc.setFontSize(fs);
 
     const col1 = margin + 6;
     const col1Val = margin + 48;
@@ -316,7 +317,6 @@ export default function PayrollPage() {
     doc.setTextColor(...mutedColor);
     doc.text("Employee Name", col1, y);
     doc.setTextColor(...darkColor);
-    doc.setFont("helvetica", "bold");
     doc.text(`:  ${fullName}`, col1Val, y);
 
     const netPayBoxX = pageWidth - margin - 62;
@@ -331,12 +331,12 @@ export default function PayrollPage() {
     doc.setLineWidth(0.2);
 
     const netPayFormatted = `Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
-    doc.setFontSize(12);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
     doc.setTextColor(...darkColor);
     doc.text(netPayFormatted, netPayBoxX + 6, netPayBoxY + 10);
-    doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
     doc.setTextColor(...greenColor);
     doc.text("Total Net Pay", netPayBoxX + 6, netPayBoxY + 17);
 
@@ -348,9 +348,9 @@ export default function PayrollPage() {
 
     const pdLabelX = netPayBoxX + 2;
     const pdValX = netPayBoxX + netPayBoxW - 4;
-    doc.setFontSize(9);
-    doc.setTextColor(...mutedColor);
     doc.setFont("helvetica", "normal");
+    doc.setFontSize(fs);
+    doc.setTextColor(...mutedColor);
     doc.text("Paid Days", pdLabelX, paidDaysBoxY + 8);
     doc.setTextColor(...darkColor);
     doc.text(`:  ${paidDays}`, pdValX - 10, paidDaysBoxY + 8, { align: "right" });
@@ -361,7 +361,7 @@ export default function PayrollPage() {
     doc.text(`:  ${lopDays}`, pdValX - 10, paidDaysBoxY + 16, { align: "right" });
 
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
+    doc.setFontSize(fs);
     y += 8;
     doc.setTextColor(...mutedColor);
     doc.text("Employee ID", col1, y);
@@ -391,8 +391,8 @@ export default function PayrollPage() {
     const col2 = pageWidth / 2 + 5;
     const col2Val = pageWidth / 2 + 48;
 
-    doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("Designation", col1, y);
     doc.setTextColor(...darkColor);
@@ -401,7 +401,7 @@ export default function PayrollPage() {
     doc.setTextColor(...mutedColor);
     doc.text("Department", col2, y);
     doc.setTextColor(...darkColor);
-    doc.text(`:  NA`, col2Val, y);
+    doc.text(`:  ${selectedUser.department || "NA"}`, col2Val, y);
 
     y += 8;
     doc.setTextColor(...mutedColor);
@@ -425,8 +425,8 @@ export default function PayrollPage() {
     doc.setDrawColor(...lineColor);
     doc.roundedRect(margin, y, contentWidth, 10 + maxRows * 8 + 14, 2, 2, "S");
 
-    doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("EARNINGS", margin + 4, y + 7);
     doc.text("AMOUNT", margin + halfWidth - 8, y + 7, { align: "right" });
@@ -442,7 +442,7 @@ export default function PayrollPage() {
 
     y += 2;
     doc.setFont("helvetica", "normal");
-    doc.setFontSize(9);
+    doc.setFontSize(fs);
 
     for (let i = 0; i < maxRows; i++) {
       const rowY = y + i * 8;
@@ -469,6 +469,7 @@ export default function PayrollPage() {
     y += 6;
 
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(fs);
     doc.setTextColor(...darkColor);
     doc.text("Gross Earnings", margin + 4, y);
     doc.text(`Rs.${grossEarnings.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, margin + halfWidth - 8, y, { align: "right" });
@@ -484,23 +485,23 @@ export default function PayrollPage() {
     doc.line(margin, y + 2, margin, y + 16);
     doc.setLineWidth(0.2);
 
-    doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(10);
     doc.setTextColor(...darkColor);
     doc.text("TOTAL NET PAYABLE", margin + 6, y + 8);
-    doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
     doc.setTextColor(...mutedColor);
     doc.text("Gross Earnings - Total Deductions", margin + 6, y + 14);
-    doc.setFontSize(13);
     doc.setFont("helvetica", "bold");
+    doc.setFontSize(12);
     doc.setTextColor(...darkColor);
     doc.text(`Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin - 6, y + 11, { align: "right" });
 
     y += 26;
-    doc.setTextColor(...mutedColor);
-    doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    doc.setTextColor(...mutedColor);
     const amountWords = `Amount In Words : Indian Rupee ${numberToWords(Math.round(netPay))} Only`;
     doc.text(amountWords, pageWidth / 2, y, { align: "center" });
 
