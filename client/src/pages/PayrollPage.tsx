@@ -322,43 +322,50 @@ export default function PayrollPage() {
     const netPayBoxX = pageWidth - margin - 62;
     const netPayBoxY = summaryBoxY + 6;
     const netPayBoxW = 56;
-    const netPayBoxH = 22;
+    const netPayTopH = 24;
+    const netPayBottomH = 22;
+    const netPayTotalH = netPayTopH + netPayBottomH;
+
+    doc.setDrawColor(...lineColor);
+    doc.roundedRect(netPayBoxX, netPayBoxY, netPayBoxW, netPayTotalH, 2, 2, "S");
+
     doc.setFillColor(...lightGreenBg);
-    doc.roundedRect(netPayBoxX, netPayBoxY, netPayBoxW, netPayBoxH, 2, 2, "F");
+    doc.roundedRect(netPayBoxX + 0.5, netPayBoxY + 0.5, netPayBoxW - 1, netPayTopH - 0.5, 2, 2, "F");
+
     doc.setDrawColor(...greenColor);
-    doc.setLineWidth(1.5);
-    doc.line(netPayBoxX, netPayBoxY + 2, netPayBoxX, netPayBoxY + netPayBoxH - 2);
+    doc.setLineWidth(1.8);
+    doc.line(netPayBoxX + 0.5, netPayBoxY + 3, netPayBoxX + 0.5, netPayBoxY + netPayTopH - 3);
     doc.setLineWidth(0.2);
 
     const netPayFormatted = `Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(12);
+    doc.setFontSize(11);
     doc.setTextColor(...darkColor);
-    doc.text(netPayFormatted, netPayBoxX + 6, netPayBoxY + 10);
+    doc.text(netPayFormatted, netPayBoxX + 5, netPayBoxY + 10);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...greenColor);
-    doc.text("Total Net Pay", netPayBoxX + 6, netPayBoxY + 17);
+    doc.text("Total Net Pay", netPayBoxX + 5, netPayBoxY + 17);
 
-    const paidDaysBoxY = netPayBoxY + netPayBoxH + 4;
-    doc.setDrawColor(220, 220, 220);
+    const dashY = netPayBoxY + netPayTopH;
+    doc.setDrawColor(200, 200, 200);
     doc.setLineDashPattern([2, 2], 0);
-    doc.line(netPayBoxX, paidDaysBoxY, netPayBoxX + netPayBoxW, paidDaysBoxY);
+    doc.line(netPayBoxX + 4, dashY, netPayBoxX + netPayBoxW - 4, dashY);
     doc.setLineDashPattern([], 0);
 
-    const pdLabelX = netPayBoxX + 2;
-    const pdValX = netPayBoxX + netPayBoxW - 4;
+    const pdLabelX = netPayBoxX + 5;
+    const pdColonX = netPayBoxX + 38;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
-    doc.text("Paid Days", pdLabelX, paidDaysBoxY + 8);
+    doc.text("Paid Days", pdLabelX, dashY + 8);
     doc.setTextColor(...darkColor);
-    doc.text(`:  ${paidDays}`, pdValX - 10, paidDaysBoxY + 8, { align: "right" });
+    doc.text(`:  ${paidDays}`, pdColonX, dashY + 8);
 
     doc.setTextColor(...mutedColor);
-    doc.text("LOP Days", pdLabelX, paidDaysBoxY + 16);
+    doc.text("LOP Days", pdLabelX, dashY + 16);
     doc.setTextColor(...darkColor);
-    doc.text(`:  ${lopDays}`, pdValX - 10, paidDaysBoxY + 16, { align: "right" });
+    doc.text(`:  ${lopDays}`, pdColonX, dashY + 16);
 
     doc.setFont("helvetica", "normal");
     doc.setFontSize(fs);
