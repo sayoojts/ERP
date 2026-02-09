@@ -326,15 +326,15 @@ export default function PayrollPage() {
     const netPayBottomH = 22;
     const netPayTotalH = netPayTopH + netPayBottomH;
 
+    doc.setFillColor(...lightGreenBg);
+    doc.roundedRect(netPayBoxX, netPayBoxY, netPayBoxW, netPayTopH, 2, 0, "F");
+
     doc.setDrawColor(...lineColor);
     doc.roundedRect(netPayBoxX, netPayBoxY, netPayBoxW, netPayTotalH, 2, 2, "S");
 
-    doc.setFillColor(...lightGreenBg);
-    doc.roundedRect(netPayBoxX + 0.5, netPayBoxY + 0.5, netPayBoxW - 1, netPayTopH - 0.5, 2, 2, "F");
-
     doc.setDrawColor(...greenColor);
     doc.setLineWidth(1.8);
-    doc.line(netPayBoxX + 0.5, netPayBoxY + 3, netPayBoxX + 0.5, netPayBoxY + netPayTopH - 3);
+    doc.line(netPayBoxX + 1, netPayBoxY + 3, netPayBoxX + 1, netPayBoxY + netPayTopH - 3);
     doc.setLineWidth(0.2);
 
     const netPayFormatted = `Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
@@ -349,7 +349,7 @@ export default function PayrollPage() {
 
     const dashY = netPayBoxY + netPayTopH;
     doc.setDrawColor(200, 200, 200);
-    doc.setLineDashPattern([2, 2], 0);
+    doc.setLineDashPattern([1, 1], 0);
     doc.line(netPayBoxX + 4, dashY, netPayBoxX + netPayBoxW - 4, dashY);
     doc.setLineDashPattern([], 0);
 
@@ -390,7 +390,7 @@ export default function PayrollPage() {
     y = summaryBoxY + summaryBoxH + 4;
 
     doc.setDrawColor(180, 180, 180);
-    doc.setLineDashPattern([3, 3], 0);
+    doc.setLineDashPattern([1, 1], 0);
     doc.line(margin, y, pageWidth - margin, y);
     doc.setLineDashPattern([], 0);
 
