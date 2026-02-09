@@ -266,115 +266,155 @@ export default function PayrollPage() {
     const darkColor: [number, number, number] = [30, 30, 30];
     const mutedColor: [number, number, number] = [100, 100, 100];
     const lineColor: [number, number, number] = [200, 200, 200];
+    const greenColor: [number, number, number] = [76, 175, 80];
+    const lightGreenBg: [number, number, number] = [232, 245, 233];
 
     let y = margin;
 
     doc.setTextColor(...darkColor);
-    doc.setFontSize(13);
+    doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
-    doc.text("STEPWISE IT CONSULTANCY LLP", margin, y + 6);
+    doc.text("STEPWISE IT CONSULTANCY LLP", margin, y + 8);
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...mutedColor);
-    doc.text("Unit 101, Oxford Towers 139, HAL Old Airport Rd, Kodihalli Bengaluru Karnataka", margin, y + 13);
-    doc.text("560008 India", margin, y + 18);
+    doc.text("Unit 101, Oxford Towers 139, HAL Old Airport Rd, Kodihalli Bengaluru Karnataka", margin, y + 15);
+    doc.text("560008 India", margin, y + 20);
 
     doc.setFontSize(10);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...darkColor);
-    doc.text("Payslip For the Month", pageWidth - margin, y + 6, { align: "right" });
-    doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...mutedColor);
-    doc.text(`${monthNames[selectedMonth - 1]} ${selectedYear}`, pageWidth - margin, y + 13, { align: "right" });
+    doc.text("Payslip For the Month", pageWidth - margin, y + 8, { align: "right" });
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...darkColor);
+    doc.text(`${monthNames[selectedMonth - 1]} ${selectedYear}`, pageWidth - margin, y + 16, { align: "right" });
 
     y = 40;
     doc.setDrawColor(...lineColor);
     doc.line(margin, y, pageWidth - margin, y);
 
-    y += 8;
+    const summaryBoxY = y + 2;
+    const summaryBoxH = 52;
+    doc.setDrawColor(...lineColor);
+    doc.roundedRect(margin, summaryBoxY, contentWidth, summaryBoxH, 2, 2, "S");
+
+    y += 10;
     doc.setTextColor(...darkColor);
     doc.setFontSize(11);
     doc.setFont("helvetica", "bold");
-    doc.text("EMPLOYEE SUMMARY", margin, y);
+    doc.text("EMPLOYEE SUMMARY", margin + 6, y);
 
     y += 10;
     doc.setFontSize(9);
     doc.setFont("helvetica", "normal");
 
-    const col1 = margin;
-    const col1Val = margin + 42;
-    const col2 = pageWidth / 2 + 5;
-    const col2Val = pageWidth / 2 + 40;
+    const col1 = margin + 6;
+    const col1Val = margin + 48;
     const fullName = `${selectedUser.firstName || ""} ${selectedUser.lastName || ""}`.trim() || "NA";
 
     doc.setTextColor(...mutedColor);
     doc.text("Employee Name", col1, y);
     doc.setTextColor(...darkColor);
-    doc.text(`: ${fullName}`, col1Val, y);
+    doc.setFont("helvetica", "bold");
+    doc.text(`:  ${fullName}`, col1Val, y);
 
+    const netPayBoxX = pageWidth - margin - 62;
+    const netPayBoxY = summaryBoxY + 6;
+    const netPayBoxW = 56;
+    const netPayBoxH = 22;
+    doc.setFillColor(...lightGreenBg);
+    doc.roundedRect(netPayBoxX, netPayBoxY, netPayBoxW, netPayBoxH, 2, 2, "F");
+    doc.setDrawColor(...greenColor);
+    doc.setLineWidth(1.5);
+    doc.line(netPayBoxX, netPayBoxY + 2, netPayBoxX, netPayBoxY + netPayBoxH - 2);
+    doc.setLineWidth(0.2);
+
+    const netPayFormatted = `Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+    doc.setFontSize(12);
+    doc.setFont("helvetica", "bold");
+    doc.setTextColor(...darkColor);
+    doc.text(netPayFormatted, netPayBoxX + 6, netPayBoxY + 10);
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(...greenColor);
+    doc.text("Total Net Pay", netPayBoxX + 6, netPayBoxY + 17);
+
+    const paidDaysBoxY = netPayBoxY + netPayBoxH + 4;
+    doc.setDrawColor(220, 220, 220);
+    doc.setLineDashPattern([2, 2], 0);
+    doc.line(netPayBoxX, paidDaysBoxY, netPayBoxX + netPayBoxW, paidDaysBoxY);
+    doc.setLineDashPattern([], 0);
+
+    const pdLabelX = netPayBoxX + 2;
+    const pdValX = netPayBoxX + netPayBoxW - 4;
+    doc.setFontSize(9);
+    doc.setTextColor(...mutedColor);
+    doc.setFont("helvetica", "normal");
+    doc.text("Paid Days", pdLabelX, paidDaysBoxY + 8);
+    doc.setTextColor(...darkColor);
+    doc.text(`:  ${paidDays}`, pdValX - 10, paidDaysBoxY + 8, { align: "right" });
+
+    doc.setTextColor(...mutedColor);
+    doc.text("LOP Days", pdLabelX, paidDaysBoxY + 16);
+    doc.setTextColor(...darkColor);
+    doc.text(`:  ${lopDays}`, pdValX - 10, paidDaysBoxY + 16, { align: "right" });
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
     y += 8;
     doc.setTextColor(...mutedColor);
     doc.text("Employee ID", col1, y);
     doc.setTextColor(...darkColor);
-    doc.text(`: ${selectedUser.employeeId || "NA"}`, col1Val, y);
+    doc.text(`:  ${selectedUser.employeeId || "NA"}`, col1Val, y);
 
-    doc.setFontSize(11);
-    doc.setFont("helvetica", "bold");
-    doc.setTextColor(...darkColor);
-    const netPayFormatted = `Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
-    doc.text(netPayFormatted, pageWidth - margin, y - 2, { align: "right" });
-    doc.setFontSize(7);
-    doc.setFont("helvetica", "normal");
-    doc.setTextColor(...mutedColor);
-    doc.text("Total Net Pay", pageWidth - margin, y + 3, { align: "right" });
-
-    doc.setFontSize(9);
     y += 8;
     doc.setTextColor(...mutedColor);
     doc.text("Pay Period", col1, y);
     doc.setTextColor(...darkColor);
-    doc.text(`: ${monthNames[selectedMonth - 1]} ${selectedYear}`, col1Val, y);
+    doc.text(`:  ${monthNames[selectedMonth - 1]} ${selectedYear}`, col1Val, y);
 
     y += 8;
     doc.setTextColor(...mutedColor);
     doc.text("Pay Date", col1, y);
     doc.setTextColor(...darkColor);
-    doc.text(`: ${formatPayDate(payDate)}`, col1Val, y);
+    doc.text(`:  ${formatPayDate(payDate)}`, col1Val, y);
 
-    y += 12;
+    y = summaryBoxY + summaryBoxH + 4;
+
+    doc.setDrawColor(180, 180, 180);
+    doc.setLineDashPattern([3, 3], 0);
+    doc.line(margin, y, pageWidth - margin, y);
+    doc.setLineDashPattern([], 0);
+
+    y += 8;
+    const col2 = pageWidth / 2 + 5;
+    const col2Val = pageWidth / 2 + 48;
+
+    doc.setFontSize(9);
+    doc.setFont("helvetica", "bold");
     doc.setTextColor(...mutedColor);
     doc.text("Designation", col1, y);
     doc.setTextColor(...darkColor);
-    doc.text(`: ${selectedUser.designation || "NA"}`, col1Val, y);
+    doc.text(`:  ${selectedUser.designation || "NA"}`, col1Val, y);
+
+    doc.setTextColor(...mutedColor);
+    doc.text("Department", col2, y);
+    doc.setTextColor(...darkColor);
+    doc.text(`:  NA`, col2Val, y);
 
     y += 8;
     doc.setTextColor(...mutedColor);
     doc.text("UAN NO.", col1, y);
     doc.setTextColor(...darkColor);
-    doc.text(`: ${selectedUser.uan || "NA"}`, col1Val, y);
+    doc.text(`:  ${selectedUser.uan || "NA"}`, col1Val, y);
 
     doc.setTextColor(...mutedColor);
     doc.text("Date of Joining", col2, y);
     doc.setTextColor(...darkColor);
-    doc.text(`: ${selectedUser.dateOfJoining || "NA"}`, col2Val, y);
+    doc.text(`:  ${selectedUser.dateOfJoining || "NA"}`, col2Val, y);
 
-    y += 8;
-    doc.setTextColor(...mutedColor);
-    doc.text("Paid Days", col1, y);
-    doc.setTextColor(...darkColor);
-    doc.text(`: ${paidDays}`, col1Val, y);
-
-    doc.setTextColor(...mutedColor);
-    doc.text("LOP Days", col2, y);
-    doc.setTextColor(...darkColor);
-    doc.text(`: ${lopDays}`, col2Val, y);
-
-    y += 10;
-    doc.setDrawColor(...lineColor);
-    doc.line(margin, y, pageWidth - margin, y);
-
-    y += 6;
+    y += 12;
 
     const earnings = calculatedComponents.filter(c => c.category === "LOP_CREDIT" || c.category === "FIXED_CREDIT");
     const deductions = calculatedComponents.filter(c => c.category === "FIXED_DEDUCTION");
@@ -382,41 +422,47 @@ export default function PayrollPage() {
     const maxRows = Math.max(earnings.length, deductions.length);
     const halfWidth = contentWidth / 2;
 
+    doc.setDrawColor(...lineColor);
+    doc.roundedRect(margin, y, contentWidth, 10 + maxRows * 8 + 14, 2, 2, "S");
+
     doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
-    doc.setTextColor(...darkColor);
-    doc.text("EARNINGS", margin + 2, y + 4);
-    doc.text("AMOUNT", margin + halfWidth - 5, y + 4, { align: "right" });
-    doc.text("DEDUCTIONS", margin + halfWidth + 10, y + 4);
-    doc.text("AMOUNT", pageWidth - margin - 2, y + 4, { align: "right" });
+    doc.setTextColor(...mutedColor);
+    doc.text("EARNINGS", margin + 4, y + 7);
+    doc.text("AMOUNT", margin + halfWidth - 8, y + 7, { align: "right" });
+    doc.text("DEDUCTIONS", margin + halfWidth + 8, y + 7);
+    doc.text("AMOUNT", pageWidth - margin - 4, y + 7, { align: "right" });
 
-    y += 6;
+    doc.setDrawColor(...lineColor);
+    doc.line(margin + halfWidth, y, margin + halfWidth, y + 10 + maxRows * 8 + 14);
+
+    y += 10;
     doc.setDrawColor(...lineColor);
     doc.line(margin, y, pageWidth - margin, y);
 
-    y += 4;
+    y += 2;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(9);
 
     for (let i = 0; i < maxRows; i++) {
-      const rowY = y + i * 10;
+      const rowY = y + i * 8;
 
       if (earnings[i]) {
         doc.setTextColor(...darkColor);
-        doc.text(earnings[i].name, margin + 2, rowY + 4);
+        doc.text(earnings[i].name, margin + 4, rowY + 6);
         const amt = `Rs.${(earnings[i].calculatedAmount ?? (earnings[i].monthlyAmount / 12)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
-        doc.text(amt, margin + halfWidth - 5, rowY + 4, { align: "right" });
+        doc.text(amt, margin + halfWidth - 8, rowY + 6, { align: "right" });
       }
 
       if (deductions[i]) {
         doc.setTextColor(...darkColor);
-        doc.text(deductions[i].name, margin + halfWidth + 10, rowY + 4);
+        doc.text(deductions[i].name, margin + halfWidth + 8, rowY + 6);
         const amt = `Rs.${(deductions[i].calculatedAmount ?? (deductions[i].monthlyAmount / 12)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
-        doc.text(amt, pageWidth - margin - 2, rowY + 4, { align: "right" });
+        doc.text(amt, pageWidth - margin - 4, rowY + 6, { align: "right" });
       }
     }
 
-    y += maxRows * 10 + 4;
+    y += maxRows * 8 + 4;
 
     doc.setDrawColor(...lineColor);
     doc.line(margin, y, pageWidth - margin, y);
@@ -424,32 +470,34 @@ export default function PayrollPage() {
 
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...darkColor);
-    doc.text("Gross Earnings", margin + 2, y);
-    doc.text(`Rs.${grossEarnings.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, margin + halfWidth - 5, y, { align: "right" });
-    doc.text("Total Deductions", margin + halfWidth + 10, y);
-    doc.text(`Rs.${totalDeductions.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin - 2, y, { align: "right" });
+    doc.text("Gross Earnings", margin + 4, y);
+    doc.text(`Rs.${grossEarnings.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, margin + halfWidth - 8, y, { align: "right" });
+    doc.text("Total Deductions", margin + halfWidth + 8, y);
+    doc.text(`Rs.${totalDeductions.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin - 4, y, { align: "right" });
 
-    y += 12;
-    doc.setDrawColor(...lineColor);
-    doc.line(margin, y, pageWidth - margin, y);
+    y += 14;
 
-    y += 8;
+    doc.setFillColor(...lightGreenBg);
+    doc.roundedRect(margin, y, contentWidth, 18, 2, 2, "F");
+    doc.setDrawColor(...greenColor);
+    doc.setLineWidth(1);
+    doc.line(margin, y + 2, margin, y + 16);
+    doc.setLineWidth(0.2);
+
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...darkColor);
-    doc.text("TOTAL NET PAYABLE", margin, y);
-
-    y += 6;
+    doc.text("TOTAL NET PAYABLE", margin + 6, y + 8);
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(...mutedColor);
-    doc.text("Gross Earnings - Total Deductions", margin, y);
-    doc.setFontSize(12);
+    doc.text("Gross Earnings - Total Deductions", margin + 6, y + 14);
+    doc.setFontSize(13);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(...darkColor);
-    doc.text(`Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin, y, { align: "right" });
+    doc.text(`Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin - 6, y + 11, { align: "right" });
 
-    y += 14;
+    y += 26;
     doc.setTextColor(...mutedColor);
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");

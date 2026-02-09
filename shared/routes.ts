@@ -74,6 +74,9 @@ export const api = {
         firstName: z.string().optional(),
         lastName: z.string().optional(),
         email: z.string().optional(),
+        dateOfJoining: z.string().optional(),
+        designation: z.string().optional(),
+        uan: z.string().optional(),
       }),
       responses: {
         200: z.custom<typeof users.$inferSelect>(),
