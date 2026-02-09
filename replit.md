@@ -1,7 +1,7 @@
 # Stepwise ERP - Employee Management System
 
 ## Overview
-Employee management application with username/password authentication. Supports two roles: Admin and Employee. Features include attendance management (leave tracking), payslips (admin uploads, employees view/download), salary revisions (admin uploads, employees view/download), policies (admin uploads shared documents, all users view/download), invoices (admin-only: generate invoices with line items, HSN/SAC codes, payment terms, configurable company header), and account settings (users can update name and password).
+Employee management application with username/password authentication. Supports two roles: Admin and Employee. Features include attendance management (leave tracking), payslips (admin uploads, employees view/download), salary revisions (admin uploads, employees view/download), policies (admin uploads shared documents, all users view/download), invoices (admin-only: generate invoices with line items, HSN/SAC codes, payment terms, configurable company header), payroll (admin-only: CTC component setup per employee, monthly payroll processing with LOP calculations, PDF payslip generation and publish to employee payslips), and account settings (users can update name and password).
 
 ## Architecture
 - **Frontend**: React + Vite, Wouter routing, TanStack Query, custom UI components
@@ -10,8 +10,8 @@ Employee management application with username/password authentication. Supports 
 - **File Storage**: Payslips, salary revisions, and policies stored as base64 in PostgreSQL (up to 10MB per file)
 
 ## Key Files
-- `shared/models/auth.ts` - User & session table schemas (includes employeeId field)
-- `shared/schema.ts` - Leaves, payslips, salary revisions, policies, invoices, invoice_items, invoice_settings, settings schemas + types
+- `shared/models/auth.ts` - User & session table schemas (includes employeeId, dateOfJoining, designation, uan fields)
+- `shared/schema.ts` - Leaves, payslips, salary revisions, policies, invoices, invoice_items, invoice_settings, payroll_components, payroll_records, settings schemas + types
 - `shared/routes.ts` - API route contracts
 - `server/auth.ts` - Session setup, password hashing, isAuthenticated middleware
 - `server/routes.ts` - All API routes + admin seeding
@@ -23,6 +23,7 @@ Employee management application with username/password authentication. Supports 
 - `client/src/pages/SalaryRevisionsPage.tsx` - Employee view of salary revisions
 - `client/src/pages/PoliciesPage.tsx` - View and download shared policy documents
 - `client/src/pages/InvoicesPage.tsx` - Admin invoice management (list, create with line items, HSN/SAC, payment terms, company header settings)
+- `client/src/pages/PayrollPage.tsx` - Admin payroll management (CTC setup, monthly payroll run, PDF generation, publish)
 - `client/src/pages/AccountPage.tsx` - User can update name and password
 - `client/src/pages/Admin.tsx` - Admin panel (employees, leaves, payslips upload, salary revisions upload, settings)
 - `client/src/hooks/use-auth.ts` - Auth hook (login, logout, user state)
@@ -61,9 +62,15 @@ Employee management application with username/password authentication. Supports 
 - `GET /api/invoices/last-notes-terms` - Get notes/terms from most recent invoice (admin)
 - `GET /api/settings` - Get system settings
 - `PUT /api/settings` - Update settings (admin)
+- `GET /api/payroll/components/:userId` - Get CTC components for employee (admin)
+- `PUT /api/payroll/components/:userId` - Save CTC components for employee (admin)
+- `GET /api/payroll/records` - List payroll records for month/year (admin)
+- `GET /api/payroll/record/:userId` - Get payroll record for employee/month/year (admin)
+- `POST /api/payroll/record` - Save/upsert payroll record (admin)
+- `POST /api/payroll/publish` - Publish payslip (generates PDF, upserts to payslips table, marks record published)
 
 ## Database Tables
-- `users` - id, username, password, employeeId (unique), firstName, lastName, email, isAdmin, paidLeaveBalance (real), floatingLeaveBalance (real)
+- `users` - id, username, password, employeeId (unique), firstName, lastName, email, isAdmin, paidLeaveBalance (real), floatingLeaveBalance (real), dateOfJoining, designation, uan
 - `leaves` - id, userId, date, type (PAID/FLOATING), reason
 - `payslips` - id, userId, title, month, year, fileName, fileData (base64), mimeType
 - `salary_revisions` - id, userId, title, effectiveDate, fileName, fileData (base64), mimeType
@@ -71,6 +78,8 @@ Employee management application with username/password authentication. Supports 
 - `invoices` - id, invoiceNumber (auto: INV-YYYY-NNNN), date, dueDate, customerName, customerEmail, customerAddress, orderNumber, paymentTerms, status (DRAFT/SENT/PAID/CANCELLED), currency (default INR), subtotal, taxRate, taxAmount, discount, total, notes, terms
 - `invoice_items` - id, invoiceId, description, hsnSac, quantity, rate, amount
 - `invoice_settings` - id (single row), companyName, gstin, email, phone, state, country, address, bankName, accountNumber, ifscCode
+- `payroll_components` - id, userId, name, category (LOP_CREDIT/FIXED_CREDIT/FIXED_DEDUCTION), monthlyAmount, sortOrder
+- `payroll_records` - id, userId, month, year, lopDays, daysInMonth, paidDays, payDate, components (JSON string), grossEarnings, totalDeductions, netPay, published, createdAt (unique on userId+month+year)
 - `system_settings` - monthlyPaidLeaveAccrual (real), yearlyFloatingLeaveAllowance (real)
 - `sessions` - Session storage for express-session
 
@@ -79,6 +88,7 @@ Employee management application with username/password authentication. Supports 
 - Payslips - View and download payslips
 - Salary Revisions - View and download salary revision documents
 - Policies - View and download shared policy documents
+- Payroll (admin only) - CTC setup, monthly payroll run, PDF generation, publish
 - Invoices (admin only) - Create and manage invoices
 - Account - Update name and password
 - Admin Panel (admin only) - Link to admin dashboard

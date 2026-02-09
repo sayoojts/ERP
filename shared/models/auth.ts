@@ -24,6 +24,9 @@ export const users = pgTable("users", {
   isAdmin: boolean("is_admin").default(false).notNull(),
   paidLeaveBalance: real("paid_leave_balance").default(0).notNull(),
   floatingLeaveBalance: real("floating_leave_balance").default(0).notNull(),
+  dateOfJoining: varchar("date_of_joining"),
+  designation: varchar("designation"),
+  uan: varchar("uan"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

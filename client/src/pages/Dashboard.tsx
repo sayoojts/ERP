@@ -15,7 +15,8 @@ import {
   ChevronRight,
   Menu,
   BookOpen,
-  Receipt
+  Receipt,
+  Wallet
 } from "lucide-react";
 import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
@@ -25,14 +26,16 @@ import SalaryRevisionsPage from "./SalaryRevisionsPage";
 import AccountPage from "./AccountPage";
 import PoliciesPage from "./PoliciesPage";
 import InvoicesPage from "./InvoicesPage";
+import PayrollPage from "./PayrollPage";
 
-type Section = "attendance" | "payslips" | "salary-revisions" | "policies" | "invoices" | "account";
+type Section = "attendance" | "payslips" | "salary-revisions" | "policies" | "invoices" | "payroll" | "account";
 
 const navItems: { key: Section; label: string; icon: typeof CalendarDays; adminOnly?: boolean }[] = [
   { key: "attendance", label: "Attendance Management", icon: CalendarDays },
   { key: "payslips", label: "Payslips", icon: FileText },
   { key: "salary-revisions", label: "Salary Revisions", icon: TrendingUp },
   { key: "policies", label: "Policies", icon: BookOpen },
+  { key: "payroll", label: "Payroll", icon: Wallet, adminOnly: true },
   { key: "invoices", label: "Invoices", icon: Receipt, adminOnly: true },
   { key: "account", label: "Account", icon: UserCog },
 ];
@@ -167,6 +170,7 @@ export default function Dashboard() {
           {activeSection === "payslips" && <PayslipsPage />}
           {activeSection === "salary-revisions" && <SalaryRevisionsPage />}
           {activeSection === "policies" && <PoliciesPage />}
+          {activeSection === "payroll" && user.isAdmin && <PayrollPage />}
           {activeSection === "invoices" && user.isAdmin && <InvoicesPage />}
           {activeSection === "account" && <AccountPage />}
         </main>

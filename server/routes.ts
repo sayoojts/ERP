@@ -564,6 +564,107 @@ export async function registerRoutes(
     }
   });
 
+  // === PAYROLL API ===
+
+  app.get("/api/payroll/components/:userId", isAdmin, async (req, res) => {
+    const components = await storage.getPayrollComponents(req.params.userId);
+    res.json(components);
+  });
+
+  app.put("/api/payroll/components/:userId", isAdmin, async (req, res) => {
+    try {
+      const schema = z.array(z.object({
+        name: z.string().min(1),
+        category: z.enum(["LOP_CREDIT", "FIXED_CREDIT", "FIXED_DEDUCTION"]),
+        monthlyAmount: z.number().min(0),
+      }));
+      const components = schema.parse(req.body);
+      const result = await storage.setPayrollComponents(req.params.userId, components);
+      res.json(result);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json({ message: err.errors[0].message });
+      res.status(400).json({ message: "Failed to save components" });
+    }
+  });
+
+  app.get("/api/payroll/records", isAdmin, async (req, res) => {
+    const { month, year } = req.query as { month: string; year: string };
+    if (!month || !year) return res.status(400).json({ message: "Month and year required" });
+    const records = await storage.getPayrollRecords(month, year);
+    res.json(records);
+  });
+
+  app.get("/api/payroll/record/:userId", isAdmin, async (req, res) => {
+    const { month, year } = req.query as { month: string; year: string };
+    if (!month || !year) return res.status(400).json({ message: "Month and year required" });
+    const record = await storage.getPayrollRecord(req.params.userId, month, year);
+    res.json(record || null);
+  });
+
+  app.post("/api/payroll/record", isAdmin, async (req, res) => {
+    try {
+      const schema = z.object({
+        userId: z.string(),
+        month: z.string(),
+        year: z.string(),
+        lopDays: z.number().min(0),
+        daysInMonth: z.number().min(1),
+        paidDays: z.number().min(0),
+        payDate: z.string().optional(),
+        components: z.string(),
+        grossEarnings: z.number(),
+        totalDeductions: z.number(),
+        netPay: z.number(),
+        published: z.boolean().optional(),
+      });
+      const data = schema.parse(req.body);
+      const record = await storage.upsertPayrollRecord(data);
+      res.json(record);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json({ message: err.errors[0].message });
+      res.status(400).json({ message: "Failed to save payroll record" });
+    }
+  });
+
+  app.post("/api/payroll/publish", isAdmin, async (req, res) => {
+    try {
+      const schema = z.object({
+        userId: z.string(),
+        month: z.string(),
+        year: z.string(),
+        title: z.string(),
+        fileName: z.string(),
+        fileData: z.string(),
+        mimeType: z.string(),
+      });
+      const data = schema.parse(req.body);
+      const payslip = await storage.upsertPayslip(data);
+
+      const existingRecord = await storage.getPayrollRecord(data.userId, data.month, data.year);
+      if (existingRecord) {
+        await storage.upsertPayrollRecord({
+          userId: data.userId,
+          month: data.month,
+          year: data.year,
+          lopDays: existingRecord.lopDays,
+          daysInMonth: existingRecord.daysInMonth,
+          paidDays: existingRecord.paidDays,
+          payDate: existingRecord.payDate ?? undefined,
+          components: existingRecord.components,
+          grossEarnings: existingRecord.grossEarnings,
+          totalDeductions: existingRecord.totalDeductions,
+          netPay: existingRecord.netPay,
+          published: true,
+        });
+      }
+
+      res.json(payslip);
+    } catch (err) {
+      if (err instanceof z.ZodError) return res.status(400).json({ message: err.errors[0].message });
+      res.status(400).json({ message: "Failed to publish payslip" });
+    }
+  });
+
   // === ACCRUAL TRIGGERS (Admin Only) ===
   app.post("/api/admin/run-accrual", isAdmin, async (req, res) => {
     await storage.processMonthlyAccrual();

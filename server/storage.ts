@@ -2,10 +2,11 @@ import { db } from "./db";
 import { eq, desc, sql, and } from "drizzle-orm";
 import {
   users, leaves, systemSettings, payslips, salaryRevisions, policies, invoices, invoiceItems, invoiceSettings,
+  payrollComponents, payrollRecords,
   type User, type Leave, type SystemSettings, type Payslip, type SalaryRevision,
   type Policy, type Invoice, type InvoiceItem, type InvoiceSettings,
   type InsertLeave, type UpdateUserRequest, type InsertSystemSettings, type InsertInvoiceSettings,
-  type CreateLeaveRequest
+  type CreateLeaveRequest, type PayrollComponent, type PayrollRecord
 } from "@shared/schema";
 
 export interface IStorage {
@@ -62,6 +63,15 @@ export interface IStorage {
 
   getInvoiceSettings(): Promise<InvoiceSettings>;
   updateInvoiceSettings(data: InsertInvoiceSettings): Promise<InvoiceSettings>;
+
+  getPayrollComponents(userId: string): Promise<PayrollComponent[]>;
+  setPayrollComponents(userId: string, components: { name: string; category: string; monthlyAmount: number }[]): Promise<PayrollComponent[]>;
+
+  getPayrollRecord(userId: string, month: string, year: string): Promise<PayrollRecord | undefined>;
+  getPayrollRecords(month: string, year: string): Promise<(PayrollRecord & { user?: Omit<User, 'password'> })[]>;
+  upsertPayrollRecord(data: { userId: string; month: string; year: string; lopDays: number; daysInMonth: number; paidDays: number; payDate?: string; components: string; grossEarnings: number; totalDeductions: number; netPay: number; published?: boolean }): Promise<PayrollRecord>;
+
+  upsertPayslip(data: { userId: string; title: string; month: string; year: string; fileName: string; fileData: string; mimeType: string }): Promise<Payslip>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -481,6 +491,83 @@ export class DatabaseStorage implements IStorage {
       .where(eq(invoiceSettings.id, current.id))
       .returning();
     return updated;
+  }
+
+  // === PAYROLL COMPONENTS ===
+  async getPayrollComponents(userId: string): Promise<PayrollComponent[]> {
+    return await db.select().from(payrollComponents).where(eq(payrollComponents.userId, userId)).orderBy(payrollComponents.sortOrder);
+  }
+
+  async setPayrollComponents(userId: string, components: { name: string; category: string; monthlyAmount: number }[]): Promise<PayrollComponent[]> {
+    await db.delete(payrollComponents).where(eq(payrollComponents.userId, userId));
+    if (components.length === 0) return [];
+    const values = components.map((c, i) => ({
+      userId,
+      name: c.name,
+      category: c.category as any,
+      monthlyAmount: c.monthlyAmount,
+      sortOrder: i + 1,
+    }));
+    return await db.insert(payrollComponents).values(values).returning();
+  }
+
+  // === PAYROLL RECORDS ===
+  async getPayrollRecord(userId: string, month: string, year: string): Promise<PayrollRecord | undefined> {
+    const [record] = await db.select().from(payrollRecords).where(and(eq(payrollRecords.userId, userId), eq(payrollRecords.month, month), eq(payrollRecords.year, year)));
+    return record;
+  }
+
+  async getPayrollRecords(month: string, year: string): Promise<(PayrollRecord & { user?: Omit<User, 'password'> })[]> {
+    const result = await db.select({
+      record: payrollRecords,
+      user: users,
+    })
+      .from(payrollRecords)
+      .leftJoin(users, eq(payrollRecords.userId, users.id))
+      .where(and(eq(payrollRecords.month, month), eq(payrollRecords.year, year)));
+
+    return result.map(({ record, user }) => {
+      if (user) {
+        const { password: _, ...safeUser } = user;
+        return { ...record, user: safeUser };
+      }
+      return record;
+    });
+  }
+
+  async upsertPayrollRecord(data: { userId: string; month: string; year: string; lopDays: number; daysInMonth: number; paidDays: number; payDate?: string; components: string; grossEarnings: number; totalDeductions: number; netPay: number; published?: boolean }): Promise<PayrollRecord> {
+    const existing = await this.getPayrollRecord(data.userId, data.month, data.year);
+    if (existing) {
+      const [updated] = await db.update(payrollRecords).set({
+        lopDays: data.lopDays,
+        daysInMonth: data.daysInMonth,
+        paidDays: data.paidDays,
+        payDate: data.payDate,
+        components: data.components,
+        grossEarnings: data.grossEarnings,
+        totalDeductions: data.totalDeductions,
+        netPay: data.netPay,
+        published: data.published ?? existing.published,
+      }).where(eq(payrollRecords.id, existing.id)).returning();
+      return updated;
+    }
+    const [created] = await db.insert(payrollRecords).values({
+      ...data,
+      published: data.published ?? false,
+    }).returning();
+    return created;
+  }
+
+  // === UPSERT PAYSLIP ===
+  async upsertPayslip(data: { userId: string; title: string; month: string; year: string; fileName: string; fileData: string; mimeType: string }): Promise<Payslip> {
+    const existing = await db.select().from(payslips).where(and(eq(payslips.userId, data.userId), eq(payslips.month, data.month), eq(payslips.year, data.year)));
+    if (existing.length > 0) {
+      const [updated] = await db.update(payslips).set({ title: data.title, fileName: data.fileName, fileData: data.fileData, mimeType: data.mimeType, uploadedAt: new Date() }).where(eq(payslips.id, existing[0].id)).returning();
+      return updated;
+    } else {
+      const [created] = await db.insert(payslips).values(data).returning();
+      return created;
+    }
   }
 }
 

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, real, timestamp, date, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, real, timestamp, date, varchar, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./models/auth";
@@ -187,6 +187,48 @@ export const insertInvoiceSettingsSchema = createInsertSchema(invoiceSettings).o
   id: true,
 });
 
+// === PAYROLL ===
+export const payrollComponentCategories = ["LOP_CREDIT", "FIXED_CREDIT", "FIXED_DEDUCTION"] as const;
+export const payrollComponentCategoryEnum = z.enum(payrollComponentCategories);
+
+export const payrollComponents = pgTable("payroll_components", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  category: text("category", { enum: payrollComponentCategories }).notNull(),
+  monthlyAmount: real("monthly_amount").notNull().default(0),
+  sortOrder: serial("sort_order"),
+});
+
+export const insertPayrollComponentSchema = createInsertSchema(payrollComponents).omit({
+  id: true,
+  sortOrder: true,
+});
+export type InsertPayrollComponent = z.infer<typeof insertPayrollComponentSchema>;
+
+export const payrollRecords = pgTable("payroll_records", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  month: varchar("month").notNull(),
+  year: varchar("year").notNull(),
+  lopDays: real("lop_days").notNull().default(0),
+  daysInMonth: real("days_in_month").notNull(),
+  paidDays: real("paid_days").notNull(),
+  payDate: varchar("pay_date"),
+  components: text("components").notNull(),
+  grossEarnings: real("gross_earnings").notNull().default(0),
+  totalDeductions: real("total_deductions").notNull().default(0),
+  netPay: real("net_pay").notNull().default(0),
+  published: boolean("published").default(false).notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+export const insertPayrollRecordSchema = createInsertSchema(payrollRecords).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertPayrollRecord = z.infer<typeof insertPayrollRecordSchema>;
+
 // === SYSTEM SETTINGS ===
 export const systemSettings = pgTable("system_settings", {
   id: serial("id").primaryKey(),
@@ -214,5 +256,8 @@ export type InvoiceSettings = typeof invoiceSettings.$inferSelect;
 export type InsertInvoice = z.infer<typeof insertInvoiceSchema>;
 export type InsertInvoiceSettings = z.infer<typeof insertInvoiceSettingsSchema>;
 
+export type PayrollComponent = typeof payrollComponents.$inferSelect;
+export type PayrollRecord = typeof payrollRecords.$inferSelect;
+
 export type CreateLeaveRequest = InsertLeave;
-export type UpdateUserRequest = Partial<Pick<User, "isAdmin" | "paidLeaveBalance" | "floatingLeaveBalance" | "employeeId" | "firstName" | "lastName" | "email">>;
+export type UpdateUserRequest = Partial<Pick<User, "isAdmin" | "paidLeaveBalance" | "floatingLeaveBalance" | "employeeId" | "firstName" | "lastName" | "email" | "dateOfJoining" | "designation" | "uan">>;
