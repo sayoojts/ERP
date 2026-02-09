@@ -47,13 +47,13 @@ export interface IStorage {
   getInvoice(id: number): Promise<(Invoice & { items: InvoiceItem[] }) | undefined>;
   createInvoice(data: {
     date: string; dueDate: string; customerName: string; customerEmail?: string;
-    customerAddress?: string; orderNumber?: string; paymentTerms?: string; status?: string; currency?: string;
+    customerAddress?: string; invoiceNumber?: string; paymentTerms?: string; status?: string; currency?: string;
     taxRate?: number; discount?: number; notes?: string; terms?: string;
     items: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }>;
   updateInvoice(id: number, data: {
     date?: string; dueDate?: string; customerName?: string; customerEmail?: string;
-    customerAddress?: string; orderNumber?: string; paymentTerms?: string; status?: string; currency?: string;
+    customerAddress?: string; invoiceNumber?: string; paymentTerms?: string; status?: string; currency?: string;
     taxRate?: number; discount?: number; notes?: string; terms?: string;
     items?: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }>;
@@ -334,12 +334,12 @@ export class DatabaseStorage implements IStorage {
 
   async createInvoice(data: {
     date: string; dueDate: string; customerName: string; customerEmail?: string;
-    customerAddress?: string; orderNumber?: string; paymentTerms?: string; status?: string; currency?: string;
+    customerAddress?: string; invoiceNumber?: string; paymentTerms?: string; status?: string; currency?: string;
     taxRate?: number; discount?: number; notes?: string; terms?: string;
     items: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }> {
     return await db.transaction(async (tx) => {
-      const invoiceNumber = await this.generateInvoiceNumber();
+      const invoiceNumber = data.invoiceNumber?.trim() || await this.generateInvoiceNumber();
 
       const subtotal = data.items.reduce((sum, item) => sum + (item.quantity * item.rate), 0);
       const taxRate = data.taxRate || 0;
@@ -354,7 +354,6 @@ export class DatabaseStorage implements IStorage {
         customerName: data.customerName,
         customerEmail: data.customerEmail || null,
         customerAddress: data.customerAddress || null,
-        orderNumber: data.orderNumber || null,
         paymentTerms: data.paymentTerms || "Due on Receipt",
         status: (data.status as any) || "DRAFT",
         currency: data.currency || "INR",
@@ -387,7 +386,7 @@ export class DatabaseStorage implements IStorage {
 
   async updateInvoice(id: number, data: {
     date?: string; dueDate?: string; customerName?: string; customerEmail?: string;
-    customerAddress?: string; orderNumber?: string; paymentTerms?: string; status?: string; currency?: string;
+    customerAddress?: string; invoiceNumber?: string; paymentTerms?: string; status?: string; currency?: string;
     taxRate?: number; discount?: number; notes?: string; terms?: string;
     items?: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }> {
@@ -398,7 +397,7 @@ export class DatabaseStorage implements IStorage {
       if (data.customerName !== undefined) updateFields.customerName = data.customerName;
       if (data.customerEmail !== undefined) updateFields.customerEmail = data.customerEmail;
       if (data.customerAddress !== undefined) updateFields.customerAddress = data.customerAddress;
-      if (data.orderNumber !== undefined) updateFields.orderNumber = data.orderNumber;
+      if (data.invoiceNumber !== undefined && data.invoiceNumber.trim()) updateFields.invoiceNumber = data.invoiceNumber.trim();
       if (data.paymentTerms !== undefined) updateFields.paymentTerms = data.paymentTerms;
       if (data.status !== undefined) updateFields.status = data.status;
       if (data.currency !== undefined) updateFields.currency = data.currency;

@@ -53,7 +53,7 @@ interface InvoiceForm {
   customerName: string;
   customerEmail: string;
   customerAddress: string;
-  orderNumber: string;
+  invoiceNumber: string;
   paymentTerms: string;
   status: string;
   currency: string;
@@ -70,7 +70,7 @@ const defaultForm: InvoiceForm = {
   customerName: "",
   customerEmail: "",
   customerAddress: "",
-  orderNumber: "",
+  invoiceNumber: "",
   paymentTerms: "Due on Receipt",
   status: "DRAFT",
   currency: "INR",
@@ -294,13 +294,6 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   doc.text("Due Date", margin + 155, y + 7);
   doc.setFont("helvetica", "normal");
   doc.text(format(new Date(invoice.dueDate), "dd/MM/yyyy"), margin + 155, y + 13);
-
-  if (invoice.orderNumber) {
-    doc.setFont("helvetica", "bold");
-    doc.text("Order Number", margin + 5, y + 21);
-    doc.setFont("helvetica", "normal");
-    doc.text(invoice.orderNumber, margin + 55, y + 21);
-  }
 
   y += 38;
 
@@ -607,7 +600,7 @@ export default function InvoicesPage() {
       customerName: invoice.customerName,
       customerEmail: invoice.customerEmail || "",
       customerAddress: invoice.customerAddress || "",
-      orderNumber: invoice.orderNumber || "",
+      invoiceNumber: invoice.invoiceNumber || "",
       paymentTerms: invoice.paymentTerms || "Due on Receipt",
       status: invoice.status,
       currency: invoice.currency,
@@ -991,12 +984,12 @@ export default function InvoicesPage() {
                 </select>
               </div>
               <div className="space-y-2">
-                <Label>Order Number</Label>
+                <Label>Invoice #</Label>
                 <Input
-                  value={form.orderNumber}
-                  onChange={e => setForm({ ...form, orderNumber: e.target.value })}
-                  placeholder="PO-001"
-                  data-testid="input-invoice-order-number"
+                  value={form.invoiceNumber}
+                  onChange={e => setForm({ ...form, invoiceNumber: e.target.value })}
+                  placeholder="INV-2026-0001"
+                  data-testid="input-invoice-number"
                 />
               </div>
             </div>

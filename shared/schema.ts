@@ -169,6 +169,7 @@ export const insertInvoiceSchema = createInsertSchema(invoices).omit({
   taxAmount: true,
   total: true,
 }).extend({
+  invoiceNumber: z.string().optional(),
   status: invoiceStatusEnum.optional(),
   currency: z.string().default("INR"),
   paymentTerms: z.string().optional(),
