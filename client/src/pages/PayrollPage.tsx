@@ -104,9 +104,10 @@ export default function PayrollPage() {
 
   const calculatedComponents = useMemo(() => {
     return components.map(c => {
-      let calculated = c.monthlyAmount;
+      const monthly = c.monthlyAmount / 12;
+      let calculated = monthly;
       if (c.category === "LOP_CREDIT") {
-        calculated = c.monthlyAmount * (daysInMonth - lopDays) / daysInMonth;
+        calculated = monthly * (daysInMonth - lopDays) / daysInMonth;
       }
       return { ...c, calculatedAmount: Math.round(calculated * 100) / 100 };
     });
@@ -115,13 +116,13 @@ export default function PayrollPage() {
   const grossEarnings = useMemo(() => {
     return calculatedComponents
       .filter(c => c.category === "LOP_CREDIT" || c.category === "FIXED_CREDIT")
-      .reduce((sum, c) => sum + (c.calculatedAmount ?? c.monthlyAmount), 0);
+      .reduce((sum, c) => sum + (c.calculatedAmount ?? (c.monthlyAmount / 12)), 0);
   }, [calculatedComponents]);
 
   const totalDeductions = useMemo(() => {
     return calculatedComponents
       .filter(c => c.category === "FIXED_DEDUCTION")
-      .reduce((sum, c) => sum + (c.calculatedAmount ?? c.monthlyAmount), 0);
+      .reduce((sum, c) => sum + (c.calculatedAmount ?? (c.monthlyAmount / 12)), 0);
   }, [calculatedComponents]);
 
   const netPay = useMemo(() => grossEarnings - totalDeductions, [grossEarnings, totalDeductions]);
@@ -395,14 +396,14 @@ export default function PayrollPage() {
       if (earnings[i]) {
         doc.setTextColor(...darkColor);
         doc.text(earnings[i].name, margin + 5, rowY + 4);
-        const amt = `Rs.${(earnings[i].calculatedAmount ?? earnings[i].monthlyAmount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        const amt = `Rs.${(earnings[i].calculatedAmount ?? (earnings[i].monthlyAmount / 12)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
         doc.text(amt, margin + contentWidth / 2 - 15, rowY + 4, { align: "right" });
       }
 
       if (deductions[i]) {
         doc.setTextColor(...darkColor);
         doc.text(deductions[i].name, margin + contentWidth / 2 + 5, rowY + 4);
-        const amt = `Rs.${(deductions[i].calculatedAmount ?? deductions[i].monthlyAmount).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        const amt = `Rs.${(deductions[i].calculatedAmount ?? (deductions[i].monthlyAmount / 12)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
         doc.text(amt, pageWidth - margin - 5, rowY + 4, { align: "right" });
       }
     }
@@ -565,7 +566,7 @@ export default function PayrollPage() {
                         updated[globalIdx] = { ...updated[globalIdx], monthlyAmount: Number(e.target.value) };
                         setComponents(updated);
                       }}
-                      placeholder="Monthly amount"
+                      placeholder="Annual amount"
                       data-testid={`input-earning-amount-${idx}`}
                     />
                   </div>
@@ -621,7 +622,7 @@ export default function PayrollPage() {
                         updated[globalIdx] = { ...updated[globalIdx], monthlyAmount: Number(e.target.value) };
                         setComponents(updated);
                       }}
-                      placeholder="Monthly amount"
+                      placeholder="Annual amount"
                       data-testid={`input-deduction-amount-${idx}`}
                     />
                   </div>
@@ -652,8 +653,8 @@ export default function PayrollPage() {
         <Card className="p-4">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="text-sm text-muted-foreground">
-              Total Monthly CTC: <span className="font-bold text-foreground text-base">Rs.{totalMonthly.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
-              <span className="ml-4">Annual CTC: <span className="font-bold text-foreground">Rs.{(totalMonthly * 12).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></span>
+              Annual CTC: <span className="font-bold text-foreground text-base">Rs.{totalMonthly.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+              <span className="ml-4">Monthly: <span className="font-bold text-foreground">Rs.{(totalMonthly / 12).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></span>
             </div>
             <Button
               onClick={handleSaveCtc}
@@ -743,10 +744,10 @@ export default function PayrollPage() {
                     <Input
                       type="number"
                       className="w-32"
-                      value={c.calculatedAmount ?? c.monthlyAmount}
+                      value={c.calculatedAmount ?? (c.monthlyAmount / 12)}
                       onChange={e => {
                         const updated = [...calculatedComponents];
-                        updated[globalIdx] = { ...updated[globalIdx], calculatedAmount: Number(e.target.value), monthlyAmount: c.category === "LOP_CREDIT" ? c.monthlyAmount : Number(e.target.value) };
+                        updated[globalIdx] = { ...updated[globalIdx], calculatedAmount: Number(e.target.value) };
                         setComponents(updated.map(u => ({ name: u.name, category: u.category, monthlyAmount: u.monthlyAmount, calculatedAmount: u.calculatedAmount })));
                       }}
                       data-testid={`input-run-earning-${idx}`}
@@ -772,10 +773,10 @@ export default function PayrollPage() {
                     <Input
                       type="number"
                       className="w-32"
-                      value={c.calculatedAmount ?? c.monthlyAmount}
+                      value={c.calculatedAmount ?? (c.monthlyAmount / 12)}
                       onChange={e => {
                         const updated = [...calculatedComponents];
-                        updated[globalIdx] = { ...updated[globalIdx], calculatedAmount: Number(e.target.value), monthlyAmount: Number(e.target.value) };
+                        updated[globalIdx] = { ...updated[globalIdx], calculatedAmount: Number(e.target.value) };
                         setComponents(updated.map(u => ({ name: u.name, category: u.category, monthlyAmount: u.monthlyAmount, calculatedAmount: u.calculatedAmount })));
                       }}
                       data-testid={`input-run-deduction-${idx}`}
