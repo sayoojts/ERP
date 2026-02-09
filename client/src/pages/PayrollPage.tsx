@@ -1,13 +1,11 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  Card, Button, Dialog, DialogContent, DialogHeader, DialogTitle,
-  Input, Label
+  Card, Button, Input, Label
 } from "@/components/ui/custom-ui";
 import {
-  Plus, Trash2, ArrowLeft, Save, Printer, Upload, Users, Calculator,
-  ChevronDown
+  Plus, Trash2, ArrowLeft, Save, Printer, Upload, Calculator
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
@@ -829,6 +827,12 @@ export default function PayrollPage() {
     );
   }
 
+  const listSelectedEmployee = useMemo(() => employees.find(e => e.id === selectedUserId), [employees, selectedUserId]);
+  const listRecord = useMemo(() => {
+    if (!selectedUserId) return null;
+    return payrollRecords.find((r: any) => r.userId === selectedUserId) || null;
+  }, [payrollRecords, selectedUserId]);
+
   // List view
   return (
     <div className="space-y-6">
@@ -837,14 +841,30 @@ export default function PayrollPage() {
         <p className="text-muted-foreground text-sm">Manage employee payroll and generate payslips.</p>
       </div>
 
-      <Card className="p-4">
-        <div className="flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2">
-            <Label className="text-sm whitespace-nowrap">Month</Label>
+      <Card className="p-6 space-y-5">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="space-y-2">
+            <Label className="text-sm">Employee</Label>
+            <select
+              value={selectedUserId || ""}
+              onChange={e => setSelectedUserId(e.target.value || null)}
+              className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              data-testid="select-payroll-employee"
+            >
+              <option value="">Select Employee</option>
+              {employees.map(emp => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.employeeId || "NA"} - {emp.firstName} {emp.lastName}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <Label className="text-sm">Month</Label>
             <select
               value={selectedMonth}
               onChange={e => setSelectedMonth(Number(e.target.value))}
-              className="h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
+              className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
               data-testid="select-payroll-month"
             >
               {monthNames.map((m, i) => (
@@ -852,82 +872,72 @@ export default function PayrollPage() {
               ))}
             </select>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="space-y-2">
             <Label className="text-sm">Year</Label>
             <Input
               type="number"
               value={selectedYear}
               onChange={e => setSelectedYear(Number(e.target.value))}
-              className="w-24"
               data-testid="input-payroll-year"
             />
           </div>
         </div>
-      </Card>
 
-      <Card className="overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm" data-testid="table-payroll-employees">
-            <thead>
-              <tr className="border-b bg-muted/30">
-                <th className="px-6 py-4 text-left font-medium text-muted-foreground">Employee ID</th>
-                <th className="px-6 py-4 text-left font-medium text-muted-foreground">Name</th>
-                <th className="px-6 py-4 text-left font-medium text-muted-foreground">Designation</th>
-                <th className="px-6 py-4 text-center font-medium text-muted-foreground">CTC</th>
-                <th className="px-6 py-4 text-center font-medium text-muted-foreground">Status</th>
-                <th className="px-6 py-4 text-right font-medium text-muted-foreground">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {employees.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-6 py-12 text-center text-muted-foreground">
-                    No employees found. Add employees in the Admin Panel first.
-                  </td>
-                </tr>
-              ) : (
-                employees.map(emp => {
-                  const record = payrollRecords.find((r: any) => r.userId === emp.id);
-                  return (
-                    <tr key={emp.id} className="border-b hover-elevate" data-testid={`row-employee-${emp.employeeId}`}>
-                      <td className="px-6 py-4 font-medium">{emp.employeeId || "-"}</td>
-                      <td className="px-6 py-4">{emp.firstName} {emp.lastName}</td>
-                      <td className="px-6 py-4 text-muted-foreground">{emp.designation || "-"}</td>
-                      <td className="px-6 py-4 text-center">
-                        <Button
-                          variant="outline"
-                          className="gap-1 text-xs"
-                          onClick={() => openCtcSetup(emp.id)}
-                          data-testid={`button-ctc-${emp.employeeId}`}
-                        >
-                          <Calculator className="w-3 h-3" /> CTC Setup
-                        </Button>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {record?.published ? (
-                          <span className="text-xs px-2 py-1 rounded-md bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400">Published</span>
-                        ) : record ? (
-                          <span className="text-xs px-2 py-1 rounded-md bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400">Draft</span>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">-</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <Button
-                          className="gap-1"
-                          onClick={() => openPayrollRun(emp.id)}
-                          data-testid={`button-run-payroll-${emp.employeeId}`}
-                        >
-                          Run Payroll
-                        </Button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+        {listSelectedEmployee && (
+          <Card className="p-4 space-y-3">
+            <div className="flex items-center justify-between gap-4 flex-wrap">
+              <div>
+                <p className="font-semibold" data-testid="text-selected-employee-name">
+                  {listSelectedEmployee.firstName} {listSelectedEmployee.lastName}
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Employee ID: {listSelectedEmployee.employeeId || "NA"}
+                  {listSelectedEmployee.designation && ` | ${listSelectedEmployee.designation}`}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                {listRecord?.published ? (
+                  <span className="text-xs px-2 py-1 rounded-md bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" data-testid="badge-payroll-status">
+                    Published
+                  </span>
+                ) : listRecord ? (
+                  <span className="text-xs px-2 py-1 rounded-md bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" data-testid="badge-payroll-status">
+                    Draft
+                  </span>
+                ) : null}
+              </div>
+            </div>
+            <div className="flex gap-3 flex-wrap">
+              <Button
+                variant="outline"
+                className="gap-2"
+                onClick={() => openCtcSetup(listSelectedEmployee.id)}
+                data-testid="button-ctc-setup"
+              >
+                <Calculator className="w-4 h-4" /> CTC Setup
+              </Button>
+              <Button
+                className="gap-2"
+                onClick={() => openPayrollRun(listSelectedEmployee.id)}
+                data-testid="button-run-payroll"
+              >
+                Run Payroll
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {!selectedUserId && employees.length > 0 && (
+          <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-select-employee-prompt">
+            Select an employee to manage their payroll.
+          </p>
+        )}
+
+        {employees.length === 0 && (
+          <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-employees">
+            No employees found. Add employees in the Admin Panel first.
+          </p>
+        )}
       </Card>
     </div>
   );
