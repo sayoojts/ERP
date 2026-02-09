@@ -492,6 +492,12 @@ export default function PayrollPage() {
     });
   };
 
+  const listSelectedEmployee = useMemo(() => employees.find(e => e.id === selectedUserId), [employees, selectedUserId]);
+  const listRecord = useMemo(() => {
+    if (!selectedUserId) return null;
+    return payrollRecords.find((r: any) => r.userId === selectedUserId) || null;
+  }, [payrollRecords, selectedUserId]);
+
   if (!user?.isAdmin) return null;
 
   if (view === "ctc" && selectedUser) {
@@ -826,12 +832,6 @@ export default function PayrollPage() {
       </div>
     );
   }
-
-  const listSelectedEmployee = useMemo(() => employees.find(e => e.id === selectedUserId), [employees, selectedUserId]);
-  const listRecord = useMemo(() => {
-    if (!selectedUserId) return null;
-    return payrollRecords.find((r: any) => r.userId === selectedUserId) || null;
-  }, [payrollRecords, selectedUserId]);
 
   // List view
   return (
