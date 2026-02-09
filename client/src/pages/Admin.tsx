@@ -11,79 +11,63 @@ import {
 } from "@/components/ui/custom-ui";
 import {
   Users, Calendar, Settings, Trash2, Edit2,
-  ShieldCheck, ChevronLeft, UserPlus, FileText, TrendingUp, Upload
+  ShieldCheck, UserPlus, FileText, TrendingUp, Upload
 } from "lucide-react";
-import { Link, useLocation } from "wouter";
 import { format } from "date-fns";
 import { type User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 
-export default function Admin() {
+export default function EmployeesPage() {
   const { user } = useAuth();
-  const [, setLocation] = useLocation();
 
-  if (!user?.isAdmin) {
-    setLocation("/");
-    return null;
-  }
+  if (!user?.isAdmin) return null;
 
   return (
-    <div className="min-h-screen bg-gray-50/50 dark:bg-gray-900/50 flex flex-col">
-      <header className="bg-background border-b sticky top-0 z-30 px-6 py-4 flex items-center justify-between gap-4 shadow-sm">
-        <div className="flex items-center gap-4">
-          <Link href="/">
-            <Button variant="ghost" className="h-9 w-9 p-0" data-testid="button-back">
-              <ChevronLeft className="w-5 h-5" />
-            </Button>
-          </Link>
-          <h1 className="text-2xl font-bold">Admin Dashboard</h1>
-        </div>
-        <div className="text-xs text-muted-foreground bg-accent/50 px-3 py-1 rounded-md">
-          Administrator Mode
-        </div>
-      </header>
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold" data-testid="text-employees-title">Employees</h2>
+        <p className="text-muted-foreground text-sm">Manage employees, leaves, payslips, salary revisions, and settings.</p>
+      </div>
 
-      <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
-        <Tabs defaultValue="employees" className="w-full">
-          <TabsList className="mb-8 w-full sm:w-auto grid grid-cols-5 sm:flex">
-            <TabsTrigger value="employees" className="flex items-center gap-2 px-4" data-testid="tab-employees">
-              <Users className="w-4 h-4" /> Employees
-            </TabsTrigger>
-            <TabsTrigger value="leaves" className="flex items-center gap-2 px-4" data-testid="tab-leaves">
-              <Calendar className="w-4 h-4" /> Leaves
-            </TabsTrigger>
-            <TabsTrigger value="payslips" className="flex items-center gap-2 px-4" data-testid="tab-payslips">
-              <FileText className="w-4 h-4" /> Payslips
-            </TabsTrigger>
-            <TabsTrigger value="revisions" className="flex items-center gap-2 px-4" data-testid="tab-revisions">
-              <TrendingUp className="w-4 h-4" /> Revisions
-            </TabsTrigger>
-            <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
-              <Settings className="w-4 h-4" /> Settings
-            </TabsTrigger>
-          </TabsList>
+      <Tabs defaultValue="employees" className="w-full">
+        <TabsList className="mb-6 w-full sm:w-auto grid grid-cols-5 sm:flex">
+          <TabsTrigger value="employees" className="flex items-center gap-2 px-4" data-testid="tab-employees">
+            <Users className="w-4 h-4" /> Employees
+          </TabsTrigger>
+          <TabsTrigger value="leaves" className="flex items-center gap-2 px-4" data-testid="tab-leaves">
+            <Calendar className="w-4 h-4" /> Leaves
+          </TabsTrigger>
+          <TabsTrigger value="payslips" className="flex items-center gap-2 px-4" data-testid="tab-payslips">
+            <FileText className="w-4 h-4" /> Payslips
+          </TabsTrigger>
+          <TabsTrigger value="revisions" className="flex items-center gap-2 px-4" data-testid="tab-revisions">
+            <TrendingUp className="w-4 h-4" /> Revisions
+          </TabsTrigger>
+          <TabsTrigger value="settings" className="flex items-center gap-2 px-4" data-testid="tab-settings">
+            <Settings className="w-4 h-4" /> Settings
+          </TabsTrigger>
+        </TabsList>
 
-          <TabsContent value="employees">
-            <EmployeesTab />
-          </TabsContent>
+        <TabsContent value="employees">
+          <EmployeesTab />
+        </TabsContent>
 
-          <TabsContent value="leaves">
-            <LeavesTab />
-          </TabsContent>
+        <TabsContent value="leaves">
+          <LeavesTab />
+        </TabsContent>
 
-          <TabsContent value="payslips">
-            <PayslipsAdminTab />
-          </TabsContent>
+        <TabsContent value="payslips">
+          <PayslipsAdminTab />
+        </TabsContent>
 
-          <TabsContent value="revisions">
-            <SalaryRevisionsAdminTab />
-          </TabsContent>
+        <TabsContent value="revisions">
+          <SalaryRevisionsAdminTab />
+        </TabsContent>
 
-          <TabsContent value="settings">
-            <SettingsTab />
-          </TabsContent>
-        </Tabs>
-      </main>
+        <TabsContent value="settings">
+          <SettingsTab />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

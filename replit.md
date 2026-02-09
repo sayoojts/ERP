@@ -25,7 +25,7 @@ Employee management application with username/password authentication. Supports 
 - `client/src/pages/InvoicesPage.tsx` - Admin invoice management (list, create with line items, HSN/SAC, payment terms, company header settings)
 - `client/src/pages/PayrollPage.tsx` - Admin payroll management (CTC setup, monthly payroll run, PDF generation, publish)
 - `client/src/pages/AccountPage.tsx` - User can update name and password
-- `client/src/pages/Admin.tsx` - Admin panel (employees, leaves, payslips upload, salary revisions upload, settings)
+- `client/src/pages/Admin.tsx` - Employees module (employees, leaves, payslips upload, salary revisions upload, settings) - rendered inline in Dashboard sidebar
 - `client/src/hooks/use-auth.ts` - Auth hook (login, logout, user state)
 
 ## API Routes
@@ -88,10 +88,10 @@ Employee management application with username/password authentication. Supports 
 - Payslips - View and download payslips
 - Salary Revisions - View and download salary revision documents
 - Policies - View and download shared policy documents
-- Payroll (admin only) - CTC setup, monthly payroll run, PDF generation, publish
+- Employees (admin only) - Employee directory, leaves, payslip uploads, salary revision uploads, settings (inline tabs)
+- Payroll (admin only) - CTC setup (annual amounts), monthly payroll run (auto-calculates monthly from annual/12), PDF generation, publish
 - Invoices (admin only) - Create and manage invoices
 - Account - Update name and password
-- Admin Panel (admin only) - Link to admin dashboard
 
 ## Invoice Features
 - Auto-generated invoice numbers (INV-YYYY-NNNN format)

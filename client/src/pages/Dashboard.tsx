@@ -10,7 +10,7 @@ import {
   TrendingUp,
   UserCog,
   LogOut,
-  Shield,
+  Users,
   ChevronLeft,
   ChevronRight,
   Menu,
@@ -18,7 +18,6 @@ import {
   Receipt,
   Wallet
 } from "lucide-react";
-import { Link } from "wouter";
 import { useToast } from "@/hooks/use-toast";
 import AttendancePage from "./AttendancePage";
 import PayslipsPage from "./PayslipsPage";
@@ -27,14 +26,16 @@ import AccountPage from "./AccountPage";
 import PoliciesPage from "./PoliciesPage";
 import InvoicesPage from "./InvoicesPage";
 import PayrollPage from "./PayrollPage";
+import EmployeesPage from "./Admin";
 
-type Section = "attendance" | "payslips" | "salary-revisions" | "policies" | "invoices" | "payroll" | "account";
+type Section = "attendance" | "payslips" | "salary-revisions" | "policies" | "invoices" | "payroll" | "employees" | "account";
 
 const navItems: { key: Section; label: string; icon: typeof CalendarDays; adminOnly?: boolean }[] = [
   { key: "attendance", label: "Attendance Management", icon: CalendarDays },
   { key: "payslips", label: "Payslips", icon: FileText },
   { key: "salary-revisions", label: "Salary Revisions", icon: TrendingUp },
   { key: "policies", label: "Policies", icon: BookOpen },
+  { key: "employees", label: "Employees", icon: Users, adminOnly: true },
   { key: "payroll", label: "Payroll", icon: Wallet, adminOnly: true },
   { key: "invoices", label: "Invoices", icon: Receipt, adminOnly: true },
   { key: "account", label: "Account", icon: UserCog },
@@ -102,17 +103,6 @@ export default function Dashboard() {
         </nav>
 
         <div className="border-t p-2 space-y-1">
-          {user.isAdmin && (
-            <Link href="/admin">
-              <button
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground transition-colors ${sidebarCollapsed ? "justify-center" : ""}`}
-                data-testid="link-admin"
-              >
-                <Shield className="w-5 h-5 flex-shrink-0" />
-                {!sidebarCollapsed && <span>Admin Panel</span>}
-              </button>
-            </Link>
-          )}
           <button
             onClick={handleLogout}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-sm font-medium text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors ${sidebarCollapsed ? "justify-center" : ""}`}
@@ -170,6 +160,7 @@ export default function Dashboard() {
           {activeSection === "payslips" && <PayslipsPage />}
           {activeSection === "salary-revisions" && <SalaryRevisionsPage />}
           {activeSection === "policies" && <PoliciesPage />}
+          {activeSection === "employees" && user.isAdmin && <EmployeesPage />}
           {activeSection === "payroll" && user.isAdmin && <PayrollPage />}
           {activeSection === "invoices" && user.isAdmin && <InvoicesPage />}
           {activeSection === "account" && <AccountPage />}
