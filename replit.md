@@ -70,7 +70,7 @@ Employee management application with username/password authentication. Supports 
 - `POST /api/payroll/publish` - Publish payslip (generates PDF, upserts to payslips table, marks record published)
 
 ## Database Tables
-- `users` - id, username, password, employeeId (unique), firstName, lastName, email, isAdmin, paidLeaveBalance (real), floatingLeaveBalance (real), dateOfJoining, designation, uan
+- `users` - id, username, password, employeeId (unique), firstName, lastName, email, isAdmin, paidLeaveBalance (real), floatingLeaveBalance (real), dateOfJoining, designation, department, uan
 - `leaves` - id, userId, date, type (PAID/FLOATING), reason
 - `payslips` - id, userId, title, month, year, fileName, fileData (base64), mimeType
 - `salary_revisions` - id, userId, title, effectiveDate, fileName, fileData (base64), mimeType
