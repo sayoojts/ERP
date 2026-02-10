@@ -122,6 +122,7 @@ export const invoices = pgTable("invoices", {
   total: real("total").notNull().default(0),
   notes: text("notes"),
   terms: text("terms"),
+  signatureRequired: boolean("signature_required").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -148,6 +149,8 @@ export const invoiceSettings = pgTable("invoice_settings", {
   bankName: varchar("bank_name"),
   accountNumber: varchar("account_number"),
   ifscCode: varchar("ifsc_code"),
+  sealImage: text("seal_image"),
+  signatureImage: text("signature_image"),
 });
 
 export const invoiceItemsRelations = relations(invoiceItems, ({ one }) => ({
@@ -173,6 +176,7 @@ export const insertInvoiceSchema = createInsertSchema(invoices).omit({
   status: invoiceStatusEnum.optional(),
   currency: z.string().default("INR"),
   paymentTerms: z.string().optional(),
+  signatureRequired: z.boolean().optional(),
   taxRate: z.number().min(0).optional(),
   discount: z.number().min(0).optional(),
   items: z.array(z.object({

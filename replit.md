@@ -75,9 +75,9 @@ Employee management application with username/password authentication. Supports 
 - `payslips` - id, userId, title, month, year, fileName, fileData (base64), mimeType
 - `salary_revisions` - id, userId, title, effectiveDate, fileName, fileData (base64), mimeType
 - `policies` - id, title, description, fileName, fileData (base64), mimeType, uploadedAt
-- `invoices` - id, invoiceNumber (auto: INV-YYYY-NNNN), date, dueDate, customerName, customerEmail, customerAddress, orderNumber, paymentTerms, status (DRAFT/SENT/PAID/CANCELLED), currency (default INR), subtotal, taxRate, taxAmount, discount, total, notes, terms
+- `invoices` - id, invoiceNumber (auto: INV-YYYY-NNNN), date, dueDate, customerName, customerEmail, customerAddress, orderNumber, paymentTerms, status (DRAFT/SENT/PAID/CANCELLED), currency (default INR), subtotal, taxRate, taxAmount, discount, total, notes, terms, signatureRequired (boolean)
 - `invoice_items` - id, invoiceId, description, hsnSac, quantity, rate, amount
-- `invoice_settings` - id (single row), companyName, gstin, email, phone, state, country, address, bankName, accountNumber, ifscCode
+- `invoice_settings` - id (single row), companyName, gstin, email, phone, state, country, address, bankName, accountNumber, ifscCode, sealImage (base64), signatureImage (base64)
 - `payroll_components` - id, userId, name, category (LOP_CREDIT/FIXED_CREDIT/FIXED_DEDUCTION), monthlyAmount, sortOrder
 - `payroll_records` - id, userId, month, year, lopDays, daysInMonth, paidDays, payDate, components (JSON string), grossEarnings, totalDeductions, netPay, published, createdAt (unique on userId+month+year)
 - `system_settings` - monthlyPaidLeaveAccrual (real), yearlyFloatingLeaveAllowance (real)

@@ -49,13 +49,13 @@ export interface IStorage {
   createInvoice(data: {
     date: string; dueDate: string; customerName: string; customerEmail?: string;
     customerAddress?: string; invoiceNumber?: string; paymentTerms?: string; status?: string; currency?: string;
-    taxRate?: number; discount?: number; notes?: string; terms?: string;
+    taxRate?: number; discount?: number; notes?: string; terms?: string; signatureRequired?: boolean;
     items: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }>;
   updateInvoice(id: number, data: {
     date?: string; dueDate?: string; customerName?: string; customerEmail?: string;
     customerAddress?: string; invoiceNumber?: string; paymentTerms?: string; status?: string; currency?: string;
-    taxRate?: number; discount?: number; notes?: string; terms?: string;
+    taxRate?: number; discount?: number; notes?: string; terms?: string; signatureRequired?: boolean;
     items?: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }>;
   deleteInvoice(id: number): Promise<void>;
@@ -345,7 +345,7 @@ export class DatabaseStorage implements IStorage {
   async createInvoice(data: {
     date: string; dueDate: string; customerName: string; customerEmail?: string;
     customerAddress?: string; invoiceNumber?: string; paymentTerms?: string; status?: string; currency?: string;
-    taxRate?: number; discount?: number; notes?: string; terms?: string;
+    taxRate?: number; discount?: number; notes?: string; terms?: string; signatureRequired?: boolean;
     items: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }> {
     return await db.transaction(async (tx) => {
@@ -374,6 +374,7 @@ export class DatabaseStorage implements IStorage {
         total,
         notes: data.notes || null,
         terms: data.terms || null,
+        signatureRequired: data.signatureRequired || false,
       }).returning();
 
       const createdItems: InvoiceItem[] = [];
@@ -397,7 +398,7 @@ export class DatabaseStorage implements IStorage {
   async updateInvoice(id: number, data: {
     date?: string; dueDate?: string; customerName?: string; customerEmail?: string;
     customerAddress?: string; invoiceNumber?: string; paymentTerms?: string; status?: string; currency?: string;
-    taxRate?: number; discount?: number; notes?: string; terms?: string;
+    taxRate?: number; discount?: number; notes?: string; terms?: string; signatureRequired?: boolean;
     items?: { description: string; hsnSac?: string; quantity: number; rate: number }[];
   }): Promise<Invoice & { items: InvoiceItem[] }> {
     return await db.transaction(async (tx) => {
@@ -413,6 +414,7 @@ export class DatabaseStorage implements IStorage {
       if (data.currency !== undefined) updateFields.currency = data.currency;
       if (data.notes !== undefined) updateFields.notes = data.notes;
       if (data.terms !== undefined) updateFields.terms = data.terms;
+      if (data.signatureRequired !== undefined) updateFields.signatureRequired = data.signatureRequired;
 
       if (data.items) {
         await tx.delete(invoiceItems).where(eq(invoiceItems.invoiceId, id));

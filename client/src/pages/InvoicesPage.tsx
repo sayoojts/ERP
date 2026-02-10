@@ -61,6 +61,7 @@ interface InvoiceForm {
   discount: number;
   notes: string;
   terms: string;
+  signatureRequired: boolean;
   items: LineItem[];
 }
 
@@ -78,6 +79,7 @@ const defaultForm: InvoiceForm = {
   discount: 0,
   notes: "",
   terms: "",
+  signatureRequired: false,
   items: [{ description: "", hsnSac: "", quantity: 1, rate: 0 }],
 };
 
@@ -92,6 +94,8 @@ interface InvoiceHeaderSettings {
   bankName: string;
   accountNumber: string;
   ifscCode: string;
+  sealImage: string;
+  signatureImage: string;
 }
 
 const defaultHeaderSettings: InvoiceHeaderSettings = {
@@ -105,6 +109,8 @@ const defaultHeaderSettings: InvoiceHeaderSettings = {
   bankName: "",
   accountNumber: "",
   ifscCode: "",
+  sealImage: "",
+  signatureImage: "",
 };
 
 function computeDueDate(invoiceDate: string, paymentTerms: string): string {
@@ -457,6 +463,46 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
     y += 12;
   }
 
+  if (invoice.signatureRequired && (headerSettings?.sealImage || headerSettings?.signatureImage)) {
+    const sealImg = headerSettings?.sealImage || null;
+    const signImg = headerSettings?.signatureImage || null;
+
+    const sigBlockH = 50;
+    checkPageBreak(sigBlockH + 10);
+
+    y += 4;
+    const sigRightX = pageWidth - margin;
+
+    const detectFormat = (dataUrl: string): string => {
+      if (dataUrl.startsWith("data:image/jpeg")) return "JPEG";
+      if (dataUrl.startsWith("data:image/jpg")) return "JPEG";
+      return "PNG";
+    };
+
+    if (sealImg) {
+      try {
+        doc.addImage(sealImg, detectFormat(sealImg), sigRightX - 60, y, 55, 22, undefined, "FAST");
+      } catch {}
+    }
+
+    if (signImg) {
+      try {
+        doc.addImage(signImg, detectFormat(signImg), sigRightX - 45, y + 20, 30, 18, undefined, "FAST");
+      } catch {}
+    }
+
+    doc.setDrawColor(...grayColor);
+    doc.setLineWidth(0.3);
+    doc.line(sigRightX - 55, y + 40, sigRightX - 5, y + 40);
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9);
+    doc.setTextColor(...darkColor);
+    doc.text("Authorized Signatory", sigRightX - 30, y + 46, { align: "center" });
+
+    y += sigBlockH + 4;
+  }
+
   doc.setFontSize(8);
   doc.setTextColor(...grayColor);
   doc.setFont("helvetica", "italic");
@@ -608,6 +654,7 @@ export default function InvoicesPage() {
       discount: invoice.discount || 0,
       notes: invoice.notes || "",
       terms: invoice.terms || "",
+      signatureRequired: invoice.signatureRequired || false,
       items: invoice.items.map((i: any) => ({
         description: i.description,
         hsnSac: i.hsnSac || "",
@@ -692,6 +739,8 @@ export default function InvoicesPage() {
         bankName: headerSettings.bankName || "",
         accountNumber: headerSettings.accountNumber || "",
         ifscCode: headerSettings.ifscCode || "",
+        sealImage: headerSettings.sealImage || "",
+        signatureImage: headerSettings.signatureImage || "",
       });
     }
     setShowHeaderSettings(true);
@@ -1226,6 +1275,19 @@ export default function InvoicesPage() {
                 )}
               </div>
             </div>
+
+            <div className="flex items-center gap-2 pt-2">
+              <input
+                type="checkbox"
+                id="signatureRequired"
+                checked={form.signatureRequired}
+                onChange={e => setForm({ ...form, signatureRequired: e.target.checked })}
+                className="h-4 w-4 rounded border-gray-300"
+                data-testid="checkbox-signature-required"
+              />
+              <Label htmlFor="signatureRequired" className="cursor-pointer">Signature Required?</Label>
+              <span className="text-xs text-muted-foreground">(Adds company seal and signature to PDF)</span>
+            </div>
           </Card>
 
           <div className="flex justify-end gap-3">
@@ -1508,6 +1570,55 @@ export default function InvoicesPage() {
                   placeholder="KKBK0008154"
                   data-testid="input-header-ifsc"
                 />
+              </div>
+            </div>
+
+            <h4 className="font-semibold text-sm pt-4 border-t">Seal & Signature</h4>
+            <p className="text-xs text-muted-foreground">Upload company seal and authorized signature images. These will appear on invoice PDFs when "Signature Required" is checked.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label>Company Seal</Label>
+                {headerForm.sealImage ? (
+                  <div className="space-y-2">
+                    <img src={headerForm.sealImage} alt="Seal" className="max-h-24 rounded border p-1 bg-white" data-testid="img-seal-preview" />
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setHeaderForm({ ...headerForm, sealImage: "" })} data-testid="button-remove-seal">Remove</Button>
+                  </div>
+                ) : (
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => setHeaderForm({ ...headerForm, sealImage: reader.result as string });
+                      reader.readAsDataURL(file);
+                    }}
+                    data-testid="input-upload-seal"
+                  />
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label>Authorized Signature</Label>
+                {headerForm.signatureImage ? (
+                  <div className="space-y-2">
+                    <img src={headerForm.signatureImage} alt="Signature" className="max-h-24 rounded border p-1 bg-white" data-testid="img-signature-preview" />
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setHeaderForm({ ...headerForm, signatureImage: "" })} data-testid="button-remove-signature">Remove</Button>
+                  </div>
+                ) : (
+                  <Input
+                    type="file"
+                    accept="image/*"
+                    onChange={e => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      const reader = new FileReader();
+                      reader.onload = () => setHeaderForm({ ...headerForm, signatureImage: reader.result as string });
+                      reader.readAsDataURL(file);
+                    }}
+                    data-testid="input-upload-signature"
+                  />
+                )}
               </div>
             </div>
 
