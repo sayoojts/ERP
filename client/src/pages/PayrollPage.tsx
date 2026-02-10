@@ -104,6 +104,9 @@ export default function PayrollPage() {
 
   const calculatedComponents = useMemo(() => {
     return components.map(c => {
+      if (c.calculatedAmount !== undefined && c.calculatedAmount !== null) {
+        return { ...c };
+      }
       const monthly = c.monthlyAmount / 12;
       let calculated = monthly;
       if (c.category === "LOP_CREDIT") {
@@ -739,9 +742,21 @@ export default function PayrollPage() {
     );
   }
 
+  const updateComponentAt = (globalIdx: number, updates: Partial<PayrollComponentData & { _adhoc?: boolean }>) => {
+    setComponents(prev => prev.map((c, i) => i === globalIdx ? { ...c, ...updates } : c));
+  };
+
+  const removeComponentAt = (globalIdx: number) => {
+    setComponents(prev => prev.filter((_, i) => i !== globalIdx));
+  };
+
   if (view === "run" && selectedUser) {
-    const earningComps = calculatedComponents.filter(c => c.category === "LOP_CREDIT" || c.category === "FIXED_CREDIT");
-    const deductionComps = calculatedComponents.filter(c => c.category === "FIXED_DEDUCTION");
+    const earningIndices: number[] = [];
+    const deductionIndices: number[] = [];
+    calculatedComponents.forEach((c, i) => {
+      if (c.category === "LOP_CREDIT" || c.category === "FIXED_CREDIT") earningIndices.push(i);
+      else if (c.category === "FIXED_DEDUCTION") deductionIndices.push(i);
+    });
 
     return (
       <div className="space-y-6">
@@ -777,7 +792,15 @@ export default function PayrollPage() {
                 min={0}
                 max={daysInMonth}
                 value={lopDays}
-                onChange={e => setLopDays(Math.min(daysInMonth, Math.max(0, Number(e.target.value))))}
+                onChange={e => {
+                  const newLop = Math.min(daysInMonth, Math.max(0, Number(e.target.value)));
+                  setLopDays(newLop);
+                  setComponents(prev => prev.map(c =>
+                    c.category === "LOP_CREDIT"
+                      ? { ...c, calculatedAmount: undefined as any }
+                      : c
+                  ));
+                }}
                 data-testid="input-lop-days"
               />
             </div>
@@ -801,28 +824,58 @@ export default function PayrollPage() {
           <Card className="p-6 space-y-4">
             <h3 className="font-semibold text-base">Earnings</h3>
             <div className="space-y-3">
-              {earningComps.map((c, idx) => {
-                const globalIdx = calculatedComponents.findIndex(x => x === c);
+              {earningIndices.map((gi, idx) => {
+                const c = calculatedComponents[gi];
                 return (
-                  <div key={idx} className="flex items-center gap-3">
-                    <span className="text-sm flex-1 min-w-0 truncate">{c.name}</span>
-                    <span className="text-xs text-muted-foreground whitespace-nowrap">
-                      {c.category === "LOP_CREDIT" ? "(LOP)" : "(Fixed)"}
-                    </span>
+                  <div key={gi} className="flex items-center gap-3">
+                    {(c as any)._adhoc ? (
+                      <Input
+                        value={c.name}
+                        onChange={e => updateComponentAt(gi, { name: e.target.value })}
+                        placeholder="Item name"
+                        className="flex-1 min-w-0"
+                        data-testid={`input-run-earning-name-${idx}`}
+                      />
+                    ) : (
+                      <>
+                        <span className="text-sm flex-1 min-w-0 truncate">{c.name}</span>
+                        <span className="text-xs text-muted-foreground whitespace-nowrap">
+                          {c.category === "LOP_CREDIT" ? "(LOP)" : "(Fixed)"}
+                        </span>
+                      </>
+                    )}
                     <Input
                       type="number"
                       className="w-32"
                       value={c.calculatedAmount ?? (c.monthlyAmount / 12)}
-                      onChange={e => {
-                        const updated = [...calculatedComponents];
-                        updated[globalIdx] = { ...updated[globalIdx], calculatedAmount: Number(e.target.value) };
-                        setComponents(updated.map(u => ({ name: u.name, category: u.category, monthlyAmount: u.monthlyAmount, calculatedAmount: u.calculatedAmount })));
-                      }}
+                      onChange={e => updateComponentAt(gi, { calculatedAmount: Number(e.target.value) })}
                       data-testid={`input-run-earning-${idx}`}
                     />
+                    {(c as any)._adhoc && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive"
+                        onClick={() => removeComponentAt(gi)}
+                        data-testid={`button-remove-run-earning-${idx}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 );
               })}
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => {
+                  setComponents(prev => [...prev, { name: "", category: "FIXED_CREDIT", monthlyAmount: 0, calculatedAmount: 0, _adhoc: true } as any]);
+                }}
+                data-testid="button-add-run-earning"
+              >
+                <Plus className="w-4 h-4" /> Add Earning
+              </Button>
               <div className="flex items-center justify-between pt-2 border-t font-semibold">
                 <span>Gross Earnings</span>
                 <span data-testid="text-gross-earnings">Rs.{grossEarnings.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
@@ -833,25 +886,53 @@ export default function PayrollPage() {
           <Card className="p-6 space-y-4">
             <h3 className="font-semibold text-base">Deductions</h3>
             <div className="space-y-3">
-              {deductionComps.map((c, idx) => {
-                const globalIdx = calculatedComponents.findIndex(x => x === c);
+              {deductionIndices.map((gi, idx) => {
+                const c = calculatedComponents[gi];
                 return (
-                  <div key={idx} className="flex items-center gap-3">
-                    <span className="text-sm flex-1 min-w-0 truncate">{c.name}</span>
+                  <div key={gi} className="flex items-center gap-3">
+                    {(c as any)._adhoc ? (
+                      <Input
+                        value={c.name}
+                        onChange={e => updateComponentAt(gi, { name: e.target.value })}
+                        placeholder="Item name"
+                        className="flex-1 min-w-0"
+                        data-testid={`input-run-deduction-name-${idx}`}
+                      />
+                    ) : (
+                      <span className="text-sm flex-1 min-w-0 truncate">{c.name}</span>
+                    )}
                     <Input
                       type="number"
                       className="w-32"
                       value={c.calculatedAmount ?? (c.monthlyAmount / 12)}
-                      onChange={e => {
-                        const updated = [...calculatedComponents];
-                        updated[globalIdx] = { ...updated[globalIdx], calculatedAmount: Number(e.target.value) };
-                        setComponents(updated.map(u => ({ name: u.name, category: u.category, monthlyAmount: u.monthlyAmount, calculatedAmount: u.calculatedAmount })));
-                      }}
+                      onChange={e => updateComponentAt(gi, { calculatedAmount: Number(e.target.value) })}
                       data-testid={`input-run-deduction-${idx}`}
                     />
+                    {(c as any)._adhoc && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive"
+                        onClick={() => removeComponentAt(gi)}
+                        data-testid={`button-remove-run-deduction-${idx}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    )}
                   </div>
                 );
               })}
+              <Button
+                variant="outline"
+                size="sm"
+                className="gap-2"
+                onClick={() => {
+                  setComponents(prev => [...prev, { name: "", category: "FIXED_DEDUCTION", monthlyAmount: 0, calculatedAmount: 0, _adhoc: true } as any]);
+                }}
+                data-testid="button-add-run-deduction"
+              >
+                <Plus className="w-4 h-4" /> Add Deduction
+              </Button>
               <div className="flex items-center justify-between pt-2 border-t font-semibold">
                 <span>Total Deductions</span>
                 <span data-testid="text-total-deductions">Rs.{totalDeductions.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
