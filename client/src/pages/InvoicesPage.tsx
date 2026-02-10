@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { registerRobotoFont } from "@/lib/pdf-utils";
 
 const currencies = [
   { code: "INR", name: "Indian Rupee", symbol: "\u20B9" },
@@ -233,6 +234,8 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   const invoice = await res.json();
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  registerRobotoFont(doc);
+  doc.setFont("Roboto", "normal");
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 15;
   const contentWidth = pageWidth - margin * 2;
@@ -248,12 +251,12 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
 
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(20);
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   const companyName = headerSettings?.companyName || "Your Company";
   doc.text(companyName.toUpperCase(), margin, 18);
 
   doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Roboto", "normal");
   const headerLines: string[] = [];
   if (headerSettings?.gstin) headerLines.push("GSTIN: " + headerSettings.gstin);
   if (headerSettings?.email) headerLines.push(headerSettings.email);
@@ -271,7 +274,7 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   });
 
   doc.setFontSize(28);
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   doc.text("INVOICE", pageWidth - margin, 22, { align: "right" });
 
   y = 50;
@@ -281,41 +284,41 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
 
   doc.setTextColor(...darkColor);
   doc.setFontSize(9);
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   doc.text("Invoice Number", margin + 5, y + 7);
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Roboto", "normal");
   doc.text(invoice.invoiceNumber, margin + 5, y + 13);
 
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   doc.text("Invoice Date", margin + 55, y + 7);
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Roboto", "normal");
   doc.text(format(new Date(invoice.date), "dd/MM/yyyy"), margin + 55, y + 13);
 
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   doc.text("Terms", margin + 105, y + 7);
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Roboto", "normal");
   doc.text(invoice.paymentTerms || "Due on Receipt", margin + 105, y + 13);
 
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   doc.text("Due Date", margin + 155, y + 7);
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Roboto", "normal");
   doc.text(format(new Date(invoice.dueDate), "dd/MM/yyyy"), margin + 155, y + 13);
 
   y += 38;
 
   doc.setFontSize(10);
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   doc.setTextColor(...primaryColor);
   doc.text("BILL TO", margin, y);
   y += 6;
 
   doc.setTextColor(...darkColor);
   doc.setFontSize(11);
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   doc.text(invoice.customerName, margin, y);
   y += 5;
   doc.setFontSize(9);
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Roboto", "normal");
   doc.setTextColor(...grayColor);
   if (invoice.customerEmail) { doc.text(invoice.customerEmail, margin, y); y += 4; }
   if (invoice.customerAddress) {
@@ -327,7 +330,7 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   y += 6;
 
   const pdfSymbolMap: Record<string, string> = {
-    INR: "Rs.", USD: "$", EUR: "EUR ", GBP: "GBP ", AED: "AED ",
+    INR: "\u20B9", USD: "$", EUR: "EUR ", GBP: "GBP ", AED: "AED ",
     SGD: "S$", AUD: "A$", CAD: "C$", JPY: "JPY ", CNY: "CNY ",
   };
   const sym = pdfSymbolMap[invoice.currency] || (invoice.currency + " ");
@@ -346,7 +349,7 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
     head: [["#", "Item Details", "HSN/SAC", "Qty", "Rate", "Amount"]],
     body: tableBody,
     theme: "grid",
-    styles: { fontSize: 9, cellPadding: 3, textColor: darkColor, lineColor: [220, 220, 220], lineWidth: 0.3 },
+    styles: { fontSize: 9, cellPadding: 3, textColor: darkColor, lineColor: [220, 220, 220], lineWidth: 0.3, font: "Roboto" },
     headStyles: { fillColor: primaryColor, textColor: [255, 255, 255], fontStyle: "bold", halign: "left" },
     columnStyles: {
       0: { cellWidth: 10, halign: "center" },
@@ -371,7 +374,7 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   const totalsX = pageWidth - margin - 80;
   doc.setFontSize(9);
   doc.setTextColor(...grayColor);
-  doc.setFont("helvetica", "normal");
+  doc.setFont("Roboto", "normal");
 
   doc.text("Sub Total", totalsX, y);
   doc.text(sym + formatAmount(safeSubtotal), pageWidth - margin, y, { align: "right" });
@@ -395,14 +398,14 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   y += 6;
 
   doc.setFontSize(12);
-  doc.setFont("helvetica", "bold");
+  doc.setFont("Roboto", "bold");
   doc.setTextColor(...darkColor);
   doc.text("Total", totalsX, y);
   doc.text(sym + formatAmount(safeTotal), pageWidth - margin, y, { align: "right" });
   y += 8;
 
   doc.setFontSize(8);
-  doc.setFont("helvetica", "italic");
+  doc.setFont("Roboto", "italic");
   doc.setTextColor(...grayColor);
   doc.text("Amount in words: " + numberToWords(safeTotal, invoice.currency || "INR"), margin, y);
   y += 10;
@@ -419,11 +422,11 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
     const notesLines = doc.splitTextToSize(invoice.notes, contentWidth);
     checkPageBreak(notesLines.length * 4 + 12);
     doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setTextColor(...primaryColor);
     doc.text("Notes", margin, y);
     y += 5;
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setTextColor(...grayColor);
     doc.text(notesLines, margin, y);
     y += notesLines.length * 4 + 4;
@@ -433,11 +436,11 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
     const termsLines = doc.splitTextToSize(invoice.terms, contentWidth);
     checkPageBreak(termsLines.length * 4 + 12);
     doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setTextColor(...primaryColor);
     doc.text("Terms & Conditions", margin, y);
     y += 5;
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setTextColor(...grayColor);
     doc.text(termsLines, margin, y);
     y += termsLines.length * 4 + 4;
@@ -449,11 +452,11 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
     doc.roundedRect(margin, y, contentWidth, 24, 2, 2, "F");
     y += 6;
     doc.setFontSize(9);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setTextColor(...primaryColor);
     doc.text("Bank Details", margin + 5, y);
     y += 5;
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setTextColor(...darkColor);
     const bankInfo: string[] = [];
     if (headerSettings.bankName) bankInfo.push("Bank: " + headerSettings.bankName);
@@ -506,7 +509,7 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
     doc.line(sigRightX - 55, curY, sigRightX - 5, curY);
 
     curY += 5;
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(9);
     doc.setTextColor(...darkColor);
     doc.text("Authorized Signatory", blockCenterX, curY, { align: "center" });
@@ -516,7 +519,7 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
 
   doc.setFontSize(8);
   doc.setTextColor(...grayColor);
-  doc.setFont("helvetica", "italic");
+  doc.setFont("Roboto", "italic");
   const footerY = doc.internal.pageSize.getHeight() - 10;
   doc.text("This is a computer-generated invoice.", pageWidth / 2, footerY, { align: "center" });
 

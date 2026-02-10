@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { registerRobotoFont } from "@/lib/pdf-utils";
 import type { User } from "@shared/schema";
 
 const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -262,6 +263,8 @@ export default function PayrollPage() {
     if (!selectedUser) return "";
 
     const doc = new jsPDF();
+    registerRobotoFont(doc);
+    doc.setFont("Roboto", "normal");
     const margin = 14;
     const pageWidth = doc.internal.pageSize.getWidth();
     const contentWidth = pageWidth - margin * 2;
@@ -275,21 +278,21 @@ export default function PayrollPage() {
 
     let y = margin;
 
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(14);
     doc.setTextColor(...darkColor);
     doc.text("STEPWISE IT CONSULTANCY LLP", margin, y + 8);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("Unit 101, Oxford Towers 139, HAL Old Airport Rd, Kodihalli Bengaluru Karnataka", margin, y + 15);
     doc.text("560008 India", margin, y + 20);
 
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("Payslip For the Month", pageWidth - margin, y + 8, { align: "right" });
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(12);
     doc.setTextColor(...darkColor);
     doc.text(`${monthNames[selectedMonth - 1]} ${selectedYear}`, pageWidth - margin, y + 16, { align: "right" });
@@ -304,13 +307,13 @@ export default function PayrollPage() {
     doc.roundedRect(margin, summaryBoxY, contentWidth, summaryBoxH, 2, 2, "S");
 
     y += 10;
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(10);
     doc.setTextColor(...darkColor);
     doc.text("EMPLOYEE SUMMARY", margin + 6, y);
 
     y += 10;
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(fs);
 
     const col1 = margin + 6;
@@ -340,12 +343,12 @@ export default function PayrollPage() {
     doc.line(netPayBoxX + 1, netPayBoxY + 3, netPayBoxX + 1, netPayBoxY + netPayTopH - 3);
     doc.setLineWidth(0.2);
 
-    const netPayFormatted = `Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
-    doc.setFont("helvetica", "bold");
+    const netPayFormatted = `₹${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(11);
     doc.setTextColor(...darkColor);
     doc.text(netPayFormatted, netPayBoxX + 5, netPayBoxY + 10);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...greenColor);
     doc.text("Total Net Pay", netPayBoxX + 5, netPayBoxY + 17);
@@ -358,7 +361,7 @@ export default function PayrollPage() {
 
     const pdLabelX = netPayBoxX + 5;
     const pdColonX = netPayBoxX + 38;
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("Paid Days", pdLabelX, dashY + 8);
@@ -370,7 +373,7 @@ export default function PayrollPage() {
     doc.setTextColor(...darkColor);
     doc.text(`:  ${lopDays}`, pdColonX, dashY + 16);
 
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(fs);
     y += 8;
     doc.setTextColor(...mutedColor);
@@ -401,7 +404,7 @@ export default function PayrollPage() {
     const col2 = pageWidth / 2 + 5;
     const col2Val = pageWidth / 2 + 48;
 
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("Designation", col1, y);
@@ -435,7 +438,7 @@ export default function PayrollPage() {
     doc.setDrawColor(...lineColor);
     doc.roundedRect(margin, y, contentWidth, 10 + maxRows * 8 + 14, 2, 2, "S");
 
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(fs);
     doc.setTextColor(...mutedColor);
     doc.text("EARNINGS", margin + 4, y + 7);
@@ -451,7 +454,7 @@ export default function PayrollPage() {
     doc.line(margin, y, pageWidth - margin, y);
 
     y += 2;
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(fs);
 
     for (let i = 0; i < maxRows; i++) {
@@ -460,14 +463,14 @@ export default function PayrollPage() {
       if (earnings[i]) {
         doc.setTextColor(...darkColor);
         doc.text(earnings[i].name, margin + 4, rowY + 6);
-        const amt = `Rs.${(earnings[i].calculatedAmount ?? (earnings[i].monthlyAmount / 12)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        const amt = `₹${(earnings[i].calculatedAmount ?? (earnings[i].monthlyAmount / 12)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
         doc.text(amt, margin + halfWidth - 8, rowY + 6, { align: "right" });
       }
 
       if (deductions[i]) {
         doc.setTextColor(...darkColor);
         doc.text(deductions[i].name, margin + halfWidth + 8, rowY + 6);
-        const amt = `Rs.${(deductions[i].calculatedAmount ?? (deductions[i].monthlyAmount / 12)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
+        const amt = `₹${(deductions[i].calculatedAmount ?? (deductions[i].monthlyAmount / 12)).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`;
         doc.text(amt, pageWidth - margin - 4, rowY + 6, { align: "right" });
       }
     }
@@ -478,13 +481,13 @@ export default function PayrollPage() {
     doc.line(margin, y, pageWidth - margin, y);
     y += 6;
 
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(fs);
     doc.setTextColor(...darkColor);
     doc.text("Gross Earnings", margin + 4, y);
-    doc.text(`Rs.${grossEarnings.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, margin + halfWidth - 8, y, { align: "right" });
+    doc.text(`₹${grossEarnings.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, margin + halfWidth - 8, y, { align: "right" });
     doc.text("Total Deductions", margin + halfWidth + 8, y);
-    doc.text(`Rs.${totalDeductions.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin - 4, y, { align: "right" });
+    doc.text(`₹${totalDeductions.toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin - 4, y, { align: "right" });
 
     y += 14;
 
@@ -495,21 +498,21 @@ export default function PayrollPage() {
     doc.line(margin, y + 2, margin, y + 16);
     doc.setLineWidth(0.2);
 
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(10);
     doc.setTextColor(...darkColor);
     doc.text("TOTAL NET PAYABLE", margin + 6, y + 8);
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...mutedColor);
     doc.text("Gross Earnings - Total Deductions", margin + 6, y + 14);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setFontSize(12);
     doc.setTextColor(...darkColor);
-    doc.text(`Rs.${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin - 6, y + 11, { align: "right" });
+    doc.text(`₹${Math.round(netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}`, pageWidth - margin - 6, y + 11, { align: "right" });
 
     y += 26;
-    doc.setFont("helvetica", "normal");
+    doc.setFont("Roboto", "normal");
     doc.setFontSize(8);
     doc.setTextColor(...mutedColor);
     const amountWords = `Amount In Words : Indian Rupee ${numberToWords(Math.round(netPay))} Only`;
@@ -525,7 +528,7 @@ export default function PayrollPage() {
 
     y += 14;
     doc.setFontSize(8);
-    doc.setFont("helvetica", "bold");
+    doc.setFont("Roboto", "bold");
     doc.setTextColor(...mutedColor);
     doc.text("Powered by", pageWidth / 2 - 22, y);
     doc.setTextColor(...darkColor);
@@ -724,8 +727,8 @@ export default function PayrollPage() {
         <Card className="p-4">
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div className="text-sm text-muted-foreground">
-              Annual CTC: <span className="font-bold text-foreground text-base">Rs.{totalMonthly.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
-              <span className="ml-4">Monthly: <span className="font-bold text-foreground">Rs.{(totalMonthly / 12).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></span>
+              Annual CTC: <span className="font-bold text-foreground text-base">₹{totalMonthly.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+              <span className="ml-4">Monthly: <span className="font-bold text-foreground">₹{(totalMonthly / 12).toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span></span>
             </div>
             <Button
               onClick={handleSaveCtc}
@@ -878,7 +881,7 @@ export default function PayrollPage() {
               </Button>
               <div className="flex items-center justify-between pt-2 border-t font-semibold">
                 <span>Gross Earnings</span>
-                <span data-testid="text-gross-earnings">Rs.{grossEarnings.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                <span data-testid="text-gross-earnings">₹{grossEarnings.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
               </div>
             </div>
           </Card>
@@ -935,7 +938,7 @@ export default function PayrollPage() {
               </Button>
               <div className="flex items-center justify-between pt-2 border-t font-semibold">
                 <span>Total Deductions</span>
-                <span data-testid="text-total-deductions">Rs.{totalDeductions.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+                <span data-testid="text-total-deductions">₹{totalDeductions.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
               </div>
             </div>
           </Card>
@@ -945,7 +948,7 @@ export default function PayrollPage() {
           <div className="flex items-center justify-between gap-4 flex-wrap">
             <div>
               <span className="text-sm text-muted-foreground">Net Pay: </span>
-              <span className="text-xl font-bold" data-testid="text-net-pay">Rs.{netPay.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
+              <span className="text-xl font-bold" data-testid="text-net-pay">₹{netPay.toLocaleString("en-IN", { minimumFractionDigits: 2 })}</span>
             </div>
             <div className="flex gap-3">
               <Button
