@@ -297,11 +297,8 @@ export default function PayrollPage() {
     doc.setTextColor(...darkColor);
     doc.text(`${monthNames[selectedMonth - 1]} ${selectedYear}`, pageWidth - margin, y + 16, { align: "right" });
 
-    y = 40;
-    doc.setDrawColor(...lineColor);
-    doc.line(margin, y, pageWidth - margin, y);
-
-    const summaryBoxY = y + 2;
+    y = 36;
+    const summaryBoxY = y;
     const summaryBoxH = 52;
     doc.setDrawColor(...lineColor);
     doc.roundedRect(margin, summaryBoxY, contentWidth, summaryBoxH, 2, 2, "S");
