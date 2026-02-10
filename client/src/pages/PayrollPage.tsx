@@ -326,7 +326,7 @@ export default function PayrollPage() {
     doc.text(`:  ${fullName}`, col1Val, y);
 
     const netPayBoxX = pageWidth - margin - 62;
-    const netPayBoxY = summaryBoxY + 6;
+    const netPayBoxY = summaryBoxY + 3;
     const netPayBoxW = 56;
     const netPayTopH = 24;
     const netPayBottomH = 22;
