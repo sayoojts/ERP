@@ -467,11 +467,16 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
     const sealImg = headerSettings?.sealImage || null;
     const signImg = headerSettings?.signatureImage || null;
 
-    const sigBlockH = 50;
+    const sealH = sealImg ? 25 : 0;
+    const signH = signImg ? 20 : 0;
+    const spacing = (sealImg && signImg) ? 3 : 0;
+    const sigBlockH = sealH + spacing + signH + 14;
     checkPageBreak(sigBlockH + 10);
 
     y += 4;
     const sigRightX = pageWidth - margin;
+    const blockCenterX = sigRightX - 30;
+    let curY = y;
 
     const detectFormat = (dataUrl: string): string => {
       if (dataUrl.startsWith("data:image/jpeg")) return "JPEG";
@@ -481,26 +486,32 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
 
     if (sealImg) {
       try {
-        doc.addImage(sealImg, detectFormat(sealImg), sigRightX - 60, y, 55, 22, undefined, "FAST");
+        const sealW = 55;
+        doc.addImage(sealImg, detectFormat(sealImg), blockCenterX - sealW / 2, curY, sealW, sealH, undefined, "FAST");
       } catch {}
+      curY += sealH + spacing;
     }
 
     if (signImg) {
       try {
-        doc.addImage(signImg, detectFormat(signImg), sigRightX - 45, y + 20, 30, 18, undefined, "FAST");
+        const signW = 30;
+        doc.addImage(signImg, detectFormat(signImg), blockCenterX - signW / 2, curY, signW, signH, undefined, "FAST");
       } catch {}
+      curY += signH;
     }
 
+    curY += 3;
     doc.setDrawColor(...grayColor);
     doc.setLineWidth(0.3);
-    doc.line(sigRightX - 55, y + 40, sigRightX - 5, y + 40);
+    doc.line(sigRightX - 55, curY, sigRightX - 5, curY);
 
+    curY += 5;
     doc.setFont("helvetica", "bold");
     doc.setFontSize(9);
     doc.setTextColor(...darkColor);
-    doc.text("Authorized Signatory", sigRightX - 30, y + 46, { align: "center" });
+    doc.text("Authorized Signatory", blockCenterX, curY, { align: "center" });
 
-    y += sigBlockH + 4;
+    y = curY + 4;
   }
 
   doc.setFontSize(8);
