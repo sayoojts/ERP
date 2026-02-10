@@ -416,7 +416,7 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   };
 
   if (invoice.notes) {
-    const notesLines = doc.splitTextToSize(invoice.notes, contentWidth / 2);
+    const notesLines = doc.splitTextToSize(invoice.notes, contentWidth);
     checkPageBreak(notesLines.length * 4 + 12);
     doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
@@ -430,7 +430,7 @@ async function generateInvoicePDF(invoiceId: number, headerSettings: any, curren
   }
 
   if (invoice.terms) {
-    const termsLines = doc.splitTextToSize(invoice.terms, contentWidth / 2);
+    const termsLines = doc.splitTextToSize(invoice.terms, contentWidth);
     checkPageBreak(termsLines.length * 4 + 12);
     doc.setFontSize(9);
     doc.setFont("helvetica", "bold");
