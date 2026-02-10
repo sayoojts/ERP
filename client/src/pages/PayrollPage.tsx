@@ -567,11 +567,11 @@ export default function PayrollPage() {
     });
   };
 
-  const listSelectedEmployee = useMemo(() => employees.find(e => e.id === selectedUserId), [employees, selectedUserId]);
-  const listRecord = useMemo(() => {
-    if (!selectedUserId) return null;
-    return payrollRecords.find((r: any) => r.userId === selectedUserId) || null;
-  }, [payrollRecords, selectedUserId]);
+  const employeeRecordMap = useMemo(() => {
+    const map: Record<string, any> = {};
+    payrollRecords.forEach((r: any) => { map[r.userId] = r; });
+    return map;
+  }, [payrollRecords]);
 
   if (!user?.isAdmin) return null;
 
@@ -995,23 +995,7 @@ export default function PayrollPage() {
       </div>
 
       <Card className="p-6 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="space-y-2">
-            <Label className="text-sm">Employee</Label>
-            <select
-              value={selectedUserId || ""}
-              onChange={e => setSelectedUserId(e.target.value || null)}
-              className="w-full h-10 rounded-md border border-input bg-background px-3 py-2 text-sm"
-              data-testid="select-payroll-employee"
-            >
-              <option value="">Select Employee</option>
-              {employees.map(emp => (
-                <option key={emp.id} value={emp.id}>
-                  {emp.employeeId || "NA"} - {emp.firstName} {emp.lastName}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 max-w-md">
           <div className="space-y-2">
             <Label className="text-sm">Month</Label>
             <select
@@ -1036,60 +1020,77 @@ export default function PayrollPage() {
           </div>
         </div>
 
-        {listSelectedEmployee && (
-          <Card className="p-4 space-y-3">
-            <div className="flex items-center justify-between gap-4 flex-wrap">
-              <div>
-                <p className="font-semibold" data-testid="text-selected-employee-name">
-                  {listSelectedEmployee.firstName} {listSelectedEmployee.lastName}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Employee ID: {listSelectedEmployee.employeeId || "NA"}
-                  {listSelectedEmployee.designation && ` | ${listSelectedEmployee.designation}`}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {listRecord?.published ? (
-                  <span className="text-xs px-2 py-1 rounded-md bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" data-testid="badge-payroll-status">
-                    Published
-                  </span>
-                ) : listRecord ? (
-                  <span className="text-xs px-2 py-1 rounded-md bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" data-testid="badge-payroll-status">
-                    Draft
-                  </span>
-                ) : null}
-              </div>
-            </div>
-            <div className="flex gap-3 flex-wrap">
-              <Button
-                variant="outline"
-                className="gap-2"
-                onClick={() => openCtcSetup(listSelectedEmployee.id)}
-                data-testid="button-ctc-setup"
-              >
-                <Calculator className="w-4 h-4" /> CTC Setup
-              </Button>
-              <Button
-                className="gap-2"
-                onClick={() => openPayrollRun(listSelectedEmployee.id)}
-                data-testid="button-run-payroll"
-              >
-                Run Payroll
-              </Button>
-            </div>
-          </Card>
-        )}
-
-        {!selectedUserId && employees.length > 0 && (
-          <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-select-employee-prompt">
-            Select an employee to manage their payroll.
-          </p>
-        )}
-
-        {employees.length === 0 && (
+        {employees.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-4" data-testid="text-no-employees">
             No employees found. Add employees in the Admin Panel first.
           </p>
+        ) : (
+          <div className="border rounded-md overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b bg-muted/50">
+                  <th className="text-left py-3 px-4 font-medium">Employee</th>
+                  <th className="text-right py-3 px-4 font-medium hidden sm:table-cell">Net Pay</th>
+                  <th className="text-center py-3 px-4 font-medium">Status</th>
+                  <th className="text-right py-3 px-4 font-medium">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {employees.map(emp => {
+                  const record = employeeRecordMap[emp.id];
+                  return (
+                    <tr key={emp.id} className="border-b last:border-b-0" data-testid={`row-payroll-${emp.id}`}>
+                      <td className="py-3 px-4">
+                        <p className="font-medium" data-testid={`text-employee-name-${emp.id}`}>
+                          {emp.firstName} {emp.lastName}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {emp.employeeId || "NA"}{emp.designation ? ` | ${emp.designation}` : ""}
+                        </p>
+                      </td>
+                      <td className="py-3 px-4 text-right hidden sm:table-cell font-medium" data-testid={`text-net-pay-${emp.id}`}>
+                        {record ? `₹${Number(record.netPay).toLocaleString("en-IN", { minimumFractionDigits: 2 })}` : "-"}
+                      </td>
+                      <td className="py-3 px-4 text-center">
+                        {record?.published ? (
+                          <span className="text-xs px-2 py-1 rounded-md bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400" data-testid={`badge-status-${emp.id}`}>
+                            Published
+                          </span>
+                        ) : record ? (
+                          <span className="text-xs px-2 py-1 rounded-md bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400" data-testid={`badge-status-${emp.id}`}>
+                            Draft
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted-foreground" data-testid={`badge-status-${emp.id}`}>
+                            Not Started
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            className="gap-1 text-xs"
+                            onClick={() => openCtcSetup(emp.id)}
+                            data-testid={`button-ctc-setup-${emp.id}`}
+                          >
+                            <Calculator className="w-3.5 h-3.5" /> CTC
+                          </Button>
+                          <Button
+                            className="gap-1 text-xs"
+                            onClick={() => openPayrollRun(emp.id)}
+                            data-testid={`button-run-payroll-${emp.id}`}
+                          >
+                            Run Payroll
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </Card>
     </div>
