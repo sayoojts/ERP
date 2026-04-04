@@ -82,6 +82,7 @@ export default function PayrollPage() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [components, setComponents] = useState<PayrollComponentData[]>([]);
   const [lopDays, setLopDays] = useState(0);
+  const [monthDays, setMonthDays] = useState(() => getDaysInMonth(new Date().getMonth() + 1, new Date().getFullYear()));
   const [payDate, setPayDate] = useState("");
 
   const { data: allUsers = [] } = useQuery<User[]>({
@@ -100,10 +101,15 @@ export default function PayrollPage() {
 
   const selectedUser = useMemo(() => allUsers.find(u => u.id === selectedUserId), [allUsers, selectedUserId]);
 
-  const daysInMonth = useMemo(() => getDaysInMonth(selectedMonth, selectedYear), [selectedMonth, selectedYear]);
-  const paidDays = useMemo(() => Math.max(0, daysInMonth - lopDays), [daysInMonth, lopDays]);
+  useEffect(() => {
+    setMonthDays(getDaysInMonth(selectedMonth, selectedYear));
+  }, [selectedMonth, selectedYear]);
+
+  const paidDays = useMemo(() => Math.max(0, monthDays - lopDays), [monthDays, lopDays]);
 
   const calculatedComponents = useMemo(() => {
+    const rawProration = monthDays > 0 ? (monthDays - lopDays) / monthDays : 1;
+    const proration = Math.ceil(rawProration * 100) / 100;
     return components.map(c => {
       if (c.calculatedAmount !== undefined && c.calculatedAmount !== null) {
         return { ...c };
@@ -111,11 +117,11 @@ export default function PayrollPage() {
       const monthly = c.monthlyAmount / 12;
       let calculated = monthly;
       if (c.category === "LOP_CREDIT") {
-        calculated = monthly * (daysInMonth - lopDays) / daysInMonth;
+        calculated = Math.ceil(proration * monthly);
       }
-      return { ...c, calculatedAmount: Math.round(calculated * 100) / 100 };
+      return { ...c, calculatedAmount: calculated };
     });
-  }, [components, daysInMonth, lopDays]);
+  }, [components, monthDays, lopDays]);
 
   const grossEarnings = useMemo(() => {
     return calculatedComponents
@@ -200,6 +206,7 @@ export default function PayrollPage() {
         const parsed = JSON.parse(record.components);
         setComponents(parsed);
         setLopDays(record.lopDays);
+        setMonthDays(record.daysInMonth);
         setPayDate(record.payDate || "");
       } else {
         const prevMonth = selectedMonth === 1 ? 12 : selectedMonth - 1;
@@ -242,7 +249,7 @@ export default function PayrollPage() {
       month: selectedMonth.toString(),
       year: selectedYear.toString(),
       lopDays,
-      daysInMonth,
+      daysInMonth: monthDays,
       paidDays,
       payDate,
       components: JSON.stringify(calculatedComponents),
@@ -782,18 +789,34 @@ export default function PayrollPage() {
         <Card className="p-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
             <div className="space-y-2">
-              <Label>Days in Month</Label>
-              <Input value={daysInMonth} disabled data-testid="input-days-in-month" />
+              <Label>Month Days</Label>
+              <Input
+                type="number"
+                min={1}
+                max={31}
+                value={monthDays}
+                onChange={e => {
+                  const val = Math.min(31, Math.max(1, Number(e.target.value)));
+                  setMonthDays(val);
+                  setLopDays(prev => Math.min(prev, val));
+                  setComponents(prev => prev.map(c =>
+                    c.category === "LOP_CREDIT"
+                      ? { ...c, calculatedAmount: undefined as any }
+                      : c
+                  ));
+                }}
+                data-testid="input-days-in-month"
+              />
             </div>
             <div className="space-y-2">
               <Label>LOP Days</Label>
               <Input
                 type="number"
                 min={0}
-                max={daysInMonth}
+                max={monthDays}
                 value={lopDays}
                 onChange={e => {
-                  const newLop = Math.min(daysInMonth, Math.max(0, Number(e.target.value)));
+                  const newLop = Math.min(monthDays, Math.max(0, Number(e.target.value)));
                   setLopDays(newLop);
                   setComponents(prev => prev.map(c =>
                     c.category === "LOP_CREDIT"
